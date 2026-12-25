@@ -1,0 +1,15 @@
+# Java
+backend/target/
+
+# Editors
+.idea/
+*.iml
+
+# Secrets and local files
+.env
+*.env
+application-local.yml
+storage/
+
+# Log files
+logs/

@@ -1,0 +1,52 @@
+# Kalyan Computers R&B Project Management Portal
+
+Private internal app for an agency handling Roads & Buildings work. Not an official government portal.
+
+## Stack (finalised, do not change)
+- Frontend: Angular 22, TypeScript, Angular Material, SCSS, Reactive Forms (`frontend/`)
+- Backend: Java 25, Spring Boot 4.2, Spring Security, JWT, Spring Data JPA, Bean Validation, Maven (`backend/`)
+- Database: MySQL 8.4 LTS, schema changes only through Flyway
+- Modular monolith. No Docker, microservices, Redis, Kafka, PostgreSQL, Supabase or Firebase.
+- If there is a real technical problem with the stack, explain it before proposing a change.
+
+## Roles
+1. Admin / Agency (root admin): full control, manages users, locations, projects, documents, BOQ.
+2. Government Officer: view only, limited to documents of assigned division / sub-division / taluka.
+3. Engineer / Staff: sees assigned projects and updates their progress.
+
+## Rules
+- All permissions are enforced by the backend. Angular route guards are not security.
+- JWT access token (15 min, kept in memory) plus rotating HttpOnly refresh cookie. Passwords hashed with BCrypt. A login ends after 1 day without use and after 7 days at most. Passwords have at least 10 characters.
+- Project stages: date allotted, survey, soft copy submitted, hard copy submitted. A submitted step cannot be edited or reverted by the user.
+- TS order can be uploaded by admin only after the hard copy is submitted.
+- Audit log for important operations. Validate all input. Use DTOs, not entities, in the API.
+- BOQ screen is admin only. Project data entry is done separately.
+- Files go to the agency's Google Drive through the backend and stay Restricted. Temporary links only for PDFs uploaded through the portal; store only the SHA-256 hash of the token.
+- Never write passwords, keys or tokens into files. Use environment variables (`DB_PASSWORD`, `JWT_SECRET`, ...).
+- `backend/application-local.yml` holds the owner's local secrets and is ignored by Git. Never open, print, copy or commit it.
+
+## Logging (required in every step)
+- SLF4J with Spring Boot's Logback, configured in `backend/src/main/resources/logback-spring.xml`.
+- Separate files under `logs/`: application, error, security (login, logout, failures, access denied), audit, request (method, path, status, time taken, user), database, and one each for user, location, project, document, sharing, boq and dashboard. Create each module's file when that module is built.
+- Every request gets an ID, included in every log line and in error responses.
+- Rotate daily and by size, compress old files, keep 90 days (audit and security 1 year), with a total size limit.
+- Never log passwords, JWTs, refresh tokens, share-link tokens (also when they are part of a URL path), cookies, Authorization headers, secrets, or request bodies of login and password endpoints. Remove line breaks from user input before logging it (`LogText.clean`).
+- Keep the `audit_log` table as well; log files do not replace it.
+- When the frontend is built, send its errors to the backend log, with a size and rate limit.
+- `logs/` stays in `.gitignore`. Keep a test showing that passwords and tokens never appear in the logs.
+
+## Testing
+- This is a small application: test only major and security-related behaviour.
+- Tests use only the local MySQL database `kalyan_portal_test`, never `kalyan_portal`. No H2. Keep `TestDatabaseGuard`.
+- Run from `backend/`: `.\mvnw.cmd test` (JDK 25, `JAVA_HOME` set).
+
+## Layout
+- Backend package `com.kalyancomputers.portal`: `common/{config,security,exception,audit,logging,storage}`, `auth`, `user`, `location`, `project`, `document`, `sharing`, `boq`, `dashboard`
+- Frontend `src/app`: `core`, `layout`, `shared`, `features`
+- DB user is `kc`, database `kalyan_portal`.
+
+## Plan and status
+Done: project setup; step 1 (Flyway V1 `users`, `refresh_tokens`); step 2 (backend login, V2 `audit_log`, V3 login expiry, logging).
+Next (each needs the owner's approval): step 3, first admin `kc`, password supplied by the owner at run time; step 4, login screen, cerulean theme. The frontend must send only one refresh request at a time across tabs: using a refresh token twice ends the login.
+
+Work in small steps and show the plan before large changes.

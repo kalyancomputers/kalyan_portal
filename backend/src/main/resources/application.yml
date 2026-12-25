@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: portal
+  config:
+    import:
+      # Local secrets, ignored by Git
+      - optional:file:./application-local.yml
+      - optional:file:./backend/application-local.yml
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/kalyan_portal}
+    username: ${DB_USERNAME:kc}
+    password: ${DB_PASSWORD}
+    hikari:
+      data-source-properties:
+        # Keep every session in UTC, so CURRENT_TIMESTAMP defaults are stored in UTC
+        connectionTimeZone: UTC
+        forceConnectionTimeZoneToSession: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  mvc:
+    # Exception messages can contain submitted values
+    log-resolved-exception: false
+
+portal:
+  log-dir: ${LOG_DIR:logs}
+  auth:
+    # Random text of at least 32 bytes. Changing it ends all current access tokens.
+    jwt-secret: ${JWT_SECRET}
+    access-token-ttl: 15m
+    # A login ends after this long without use...
+    refresh-idle-ttl: 1d
+    # ...and after this long in any case
+    refresh-max-ttl: 7d
+    # Browsers accept Secure cookies on http://localhost
+    cookie-secure: ${COOKIE_SECURE:true}
