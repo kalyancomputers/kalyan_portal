@@ -7,7 +7,6 @@ import com.kalyancomputers.portal.common.logging.LogContext;
 import com.kalyancomputers.portal.common.security.CurrentUser;
 import com.kalyancomputers.portal.user.User;
 import com.kalyancomputers.portal.user.UserRepository;
-import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -24,7 +23,6 @@ class AuthService {
 
     private static final Logger securityLog = LoggerFactory.getLogger("portal.security");
     private static final Logger userLog = LoggerFactory.getLogger("com.kalyancomputers.portal.user.password");
-    private static final int BCRYPT_MAX_BYTES = 72;
     private static final String USER = "USER";
 
     private final UserRepository users;
@@ -133,8 +131,8 @@ class AuthService {
         if (request.newPassword().equals(request.currentPassword())) {
             throw badRequest("PASSWORD_UNCHANGED", "Choose a password different from the current one.");
         }
-        if (request.newPassword().getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES) {
-            throw badRequest("PASSWORD_TOO_LONG", "The new password is too long.");
+        if (!PasswordRules.allows(request.newPassword())) {
+            throw badRequest("PASSWORD_NOT_ALLOWED", PasswordRules.MESSAGE);
         }
         user.changePassword(passwordEncoder.encode(request.newPassword()));
         refreshTokenRepository.revokeAllLogins(user.getId(), refreshTokens.now());

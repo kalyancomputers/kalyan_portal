@@ -20,6 +20,7 @@ Private internal app for an agency handling Roads & Buildings work. Not an offic
 - Project stages: date allotted, survey, soft copy submitted, hard copy submitted. A submitted step cannot be edited or reverted by the user.
 - TS order can be uploaded by admin only after the hard copy is submitted.
 - Audit log for important operations. Validate all input. Use DTOs, not entities, in the API.
+- `AdminAccountService` (first admin, password reset) is for the command line only. Never make it reachable through the API.
 - BOQ screen is admin only. Project data entry is done separately.
 - Files go to the agency's Google Drive through the backend and stay Restricted. Temporary links only for PDFs uploaded through the portal; store only the SHA-256 hash of the token.
 - Never write passwords, keys or tokens into files. Use environment variables (`DB_PASSWORD`, `JWT_SECRET`, ...).
@@ -46,7 +47,7 @@ Private internal app for an agency handling Roads & Buildings work. Not an offic
 - DB user is `kc`, database `kalyan_portal`.
 
 ## Plan and status
-Done: project setup; step 1 (Flyway V1 `users`, `refresh_tokens`); step 2 (backend login, V2 `audit_log`, V3 login expiry, logging).
-Next (each needs the owner's approval): step 3, first admin `kc`, password supplied by the owner at run time; step 4, login screen, cerulean theme. The frontend must send only one refresh request at a time across tabs: using a refresh token twice ends the login.
+Done: project setup; step 1 (Flyway V1 `users`, `refresh_tokens`); step 2 (backend login, V2 `audit_log`, V3 login expiry, logging); step 3 (`--create-admin` and `--reset-admin-password` commands, run by the owner).
+Next (needs the owner's approval): step 4, login screen, cerulean theme. The frontend must send only one refresh request at a time across tabs: using a refresh token twice ends the login.
 
 Work in small steps and show the plan before large changes.

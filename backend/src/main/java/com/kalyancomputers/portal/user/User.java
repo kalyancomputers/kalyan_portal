@@ -31,6 +31,14 @@ public class User {
     protected User() {
     }
 
+    public User(String username, String passwordHash, String fullName, Role role) {
+        this.username = username;
+        this.passwordHash = passwordHash;
+        this.fullName = fullName;
+        this.role = role;
+        this.enabled = true;
+    }
+
     /** Sets a password chosen by the user, so no further change is required. */
     public void changePassword(String newPasswordHash) {
         this.passwordHash = newPasswordHash;

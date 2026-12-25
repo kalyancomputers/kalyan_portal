@@ -8,6 +8,12 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
+    boolean existsByRole(Role role);
+
+    boolean existsByUsername(String username);
+
+    boolean existsByUsernameAndRole(String username, Role role);
+
     /** The lock makes login, refresh and password change of one user run one after the other. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.username = :username")

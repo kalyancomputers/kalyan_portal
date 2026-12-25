@@ -1,9 +1,11 @@
 package com.kalyancomputers.portal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import com.kalyancomputers.portal.auth.AdminAccountService;
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -77,6 +79,8 @@ class AuthTest {
     JsonMapper json;
     @Autowired
     PasswordEncoder passwordEncoder;
+    @Autowired
+    AdminAccountService adminAccounts;
 
     /** A new user, and so a new lockout counter, for every test. */
     String username;
@@ -232,6 +236,24 @@ class AuthTest {
                 first.accessToken, second.accessToken, third.accessToken,
                 first.cookie.getValue(), second.cookie.getValue(), third.cookie.getValue())
                 .filter(logs::contains).count()).as("secrets found in the logs").isZero();
+    }
+
+    // 6. First admin
+
+    @Test
+    void firstAdminIsCreatedOnceAndCanBeReset() throws Exception {
+        jdbc.update("delete from users");
+        assertThatThrownBy(() -> adminAccounts.create("Owner", "short")).isInstanceOf(IllegalArgumentException.class);
+        adminAccounts.create("Owner", PASSWORD);
+        assertThatThrownBy(() -> adminAccounts.create("Owner", PASSWORD)).isInstanceOf(IllegalStateException.class);
+        Login admin = loginFrom(login("kc", PASSWORD));
+        assertThat(send(authorized(get("/api/test/admin"), admin)).getStatus()).isEqualTo(200);
+
+        adminAccounts.resetPassword(NEW_PASSWORD);
+        assertThat(me(admin).getStatus()).isEqualTo(401);
+        assertThat(login("kc", PASSWORD).getStatus()).isEqualTo(401);
+        assertThat(login("kc", NEW_PASSWORD).getStatus()).isEqualTo(200);
+        assertThat(auditEvents()).contains("ADMIN_CREATED", "ADMIN_PASSWORD_RESET");
     }
 
     // Helpers
