@@ -24,7 +24,7 @@ Private internal app for an agency handling Roads & Buildings work. Not an offic
 - The allotment PDF is optional and can be exchanged. It needs an allotted project.
 - PDFs are never deleted. An exchanged PDF, or one whose stage is removed by moving back, is marked as replaced and visible to the admin only. A project with documents cannot be deleted, only archived.
 - Uploads: at most 25 MB, and the content must be a PDF (`PdfCheck`). Only the admin uploads.
-- PDFs are shown inside the portal, in the same tab, with `<app-pdf-viewer>` (`shared/pdf-viewer.ts`, PDF.js), without print or right click. The document page has a Download button for every role, nowhere else. Who may see a document may download it; access is checked by the server.
+- PDFs are shown inside the portal, in the same tab, with `<app-pdf-viewer>` (`shared/pdf-viewer.ts`, PDF.js), without print or right click. The document page has a Download button for every role; the page of a temporary link has one only when the admin allowed it; nowhere else. Who may see a document may download it; access is checked by the server.
 - The category decides who sees a document (`DocumentKind`), there is no other setting. Allotment and TS orders: the admin, the project's engineer and the officers of its area. Bills, Drawings, Reports and Other, added on the Documents screen: the admin only. Replaced, deleted and archived ones: the admin only.
 - `DocumentService` decides every access to a document, for lists, details and PDFs alike. What someone may not see answers "not found".
 - Delete is only for documents added on the Documents screen. It hides them; the PDF stays in Google Drive. Only PDF uploads, no Drive links as documents.
@@ -34,7 +34,11 @@ Private internal app for an agency handling Roads & Buildings work. Not an offic
 - Audit log for important operations. Validate all input. Use DTOs, not entities, in the API.
 - `AdminAccountService` (first admin, password reset) is for the command line only. Never make it reachable through the API.
 - BOQ screen is admin only. Project data entry is done separately.
-- Files go to the agency's Google Drive through the backend (`FileStorage`) and stay Restricted. The portal never gives out Drive links. The login comes from `--connect-google-drive`, command line only. Temporary links only for PDFs uploaded through the portal; store only the SHA-256 hash of the token.
+- Files go to the agency's Google Drive through the backend (`FileStorage`) and stay Restricted. The portal never gives out Drive links. The login comes from `--connect-google-drive`, command line only.
+- Temporary links (`sharing`): only the admin creates, lists and revokes them, for any current document of a project that is not archived, never for replaced or deleted ones. Each has a note (who it is for), an end at most 7 days away (Indian time) and "View only" or "View and download". It cannot be extended.
+- `LinkService` checks at every opening that the link is not expired or revoked and that its document can still be shared. Restoring an archived project makes its valid links work again. One link opens at most 20 times a minute.
+- The link is `/shared#<token>`: the token stays out of request logs because browsers do not send the part after `#`, and the page sends it in the request body. Never put it in a path or query. Only its SHA-256 hash is stored, so the link is shown once. The shared page shows nothing about the project.
+- Only `/api/shared-document` and `/api/shared-document/pdf` (POST) work with a link instead of a login.
 - Never write passwords, keys or tokens into files. Use environment variables (`DB_PASSWORD`, `JWT_SECRET`, ...).
 - `backend/application-local.yml` holds the owner's local secrets and is ignored by Git. Never open, print, copy or commit it.
 
@@ -66,8 +70,8 @@ Private internal app for an agency handling Roads & Buildings work. Not an offic
 - DB user is `kc`, database `kalyan_portal`.
 
 ## Plan and status
-Done: project setup; step 1 (Flyway V1 `users`, `refresh_tokens`); step 2 (backend login, V2 `audit_log`, V3 login expiry, logging); step 3 (`--create-admin` and `--reset-admin-password` commands, run by the owner); step 4 (login screen, change password, home placeholder, browser error reports); step 5 (navy look, side menu, Divisions & Talukas, V4 locations); step 6 (Engineers & Staff, Government Officers with areas, temporary passwords, V5); step 7 (projects, progress, stage timelines, V6); step 8a (Google Drive, allotment order and TS order PDFs, V7); step 8b (Documents screen, other documents, officers' page, V8).
-Next (each needs the owner's approval): 9 Temporary links: the admin can create one for any current document, also for the admin-only categories, never for replaced or deleted ones; the Documents screen then gets "Share"; 10 BOQ; 11 Dashboard and calendar.
+Done: project setup; step 1 (Flyway V1 `users`, `refresh_tokens`); step 2 (backend login, V2 `audit_log`, V3 login expiry, logging); step 3 (`--create-admin` and `--reset-admin-password` commands, run by the owner); step 4 (login screen, change password, home placeholder, browser error reports); step 5 (navy look, side menu, Divisions & Talukas, V4 locations); step 6 (Engineers & Staff, Government Officers with areas, temporary passwords, V5); step 7 (projects, progress, stage timelines, V6); step 8a (Google Drive, allotment order and TS order PDFs, V7); step 8b (Documents screen, other documents, officers' page, V8); step 9 (temporary links, V9).
+Next (each needs the owner's approval): 10 BOQ; 11 Dashboard and calendar.
 
 Before real use: buy the domain, publish the Google app and connect again, because a login made in "Testing" ends after 7 days.
 

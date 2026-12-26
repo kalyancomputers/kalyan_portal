@@ -1,14 +1,18 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { errorMessage } from '../../core/errors/api-error';
 import { Confirm } from '../../shared/confirm-dialog';
 import { Toast } from '../../shared/toast';
+import { LinkList } from '../sharing/link-list';
+import { ShareDialog } from '../sharing/share-dialog';
 import {
   ADDED_KINDS,
   CATEGORY_NAMES,
@@ -23,6 +27,7 @@ import {
   selector: 'app-documents-page',
   imports: [
     DatePipe,
+    LinkList,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -37,12 +42,14 @@ export class DocumentsPage {
   readonly #documents = inject(Documents);
   readonly #confirm = inject(Confirm);
   readonly #toast = inject(Toast);
+  readonly #dialog = inject(MatDialog);
 
   protected readonly categoryNames = CATEGORY_NAMES;
   protected readonly categories = Object.entries(CATEGORY_NAMES) as [DocumentKind, string][];
   protected readonly loaded = signal(false);
   protected readonly error = signal('');
-  readonly #all = signal<DocumentWithProject[]>([]);
+  protected readonly all = signal<DocumentWithProject[]>([]);
+  protected readonly links = viewChild(LinkList);
 
   protected readonly search = signal('');
   protected readonly category = signal('');
@@ -51,14 +58,14 @@ export class DocumentsPage {
   protected readonly old = signal(false);
 
   readonly #listed = computed(() =>
-    this.#all().filter(({ document }) => isCurrent(document) !== this.old()),
+    this.all().filter(({ document }) => isCurrent(document) !== this.old()),
   );
   protected readonly total = computed(() => this.#listed().length);
   protected readonly oldCount = computed(
-    () => this.#all().filter(({ document }) => !isCurrent(document)).length,
+    () => this.all().filter(({ document }) => !isCurrent(document)).length,
   );
   protected readonly projects = computed(() =>
-    [...new Map(this.#all().map(({ project }) => [project.id, project])).values()].sort((a, b) =>
+    [...new Map(this.all().map(({ project }) => [project.id, project])).values()].sort((a, b) =>
       a.code.localeCompare(b.code),
     ),
   );
@@ -78,8 +85,19 @@ export class DocumentsPage {
     void this.#load();
   }
 
+  protected canShare({ document, project }: DocumentWithProject): boolean {
+    return isCurrent(document) && !project.archived;
+  }
+
+  protected async share(entry: DocumentWithProject): Promise<void> {
+    const dialog = this.#dialog.open(ShareDialog, { data: entry, width: '32rem' });
+    if (await firstValueFrom(dialog.afterClosed())) {
+      await this.links()?.load();
+    }
+  }
+
   protected canDelete({ document, project }: DocumentWithProject): boolean {
-    return ADDED_KINDS.includes(document.kind) && isCurrent(document) && !project.archived;
+    return ADDED_KINDS.includes(document.kind) && this.canShare({ document, project });
   }
 
   protected async remove({ document, project }: DocumentWithProject): Promise<void> {
@@ -105,7 +123,7 @@ export class DocumentsPage {
   async #load(): Promise<void> {
     this.error.set('');
     try {
-      this.#all.set(await this.#documents.findAll());
+      this.all.set(await this.#documents.findAll());
       this.loaded.set(true);
     } catch (error) {
       this.error.set(errorMessage(error));

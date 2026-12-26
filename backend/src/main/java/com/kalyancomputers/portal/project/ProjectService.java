@@ -147,6 +147,12 @@ public class ProjectService {
         return summarize(projects.findAllByOrderByCode().stream(), user);
     }
 
+    /** For temporary links, which are opened without a login. */
+    @Transactional(readOnly = true)
+    public Optional<ProjectRef> findNotArchived(Long id) {
+        return projects.findById(id).filter(project -> !project.isArchived()).map(ProjectRef::of);
+    }
+
     public ProjectRef checkNotArchived(Long id, CurrentUser admin) {
         return ProjectRef.of(findForChange(id, admin));
     }

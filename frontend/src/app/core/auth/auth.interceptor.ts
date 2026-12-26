@@ -4,7 +4,13 @@ import { Router } from '@angular/router';
 import { catchError, from, switchMap, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
 
-const WITHOUT_TOKEN = ['/api/auth/login', '/api/auth/refresh', '/api/auth/logout'];
+const WITHOUT_TOKEN = [
+  '/api/auth/login',
+  '/api/auth/refresh',
+  '/api/auth/logout',
+  '/api/shared-document',
+  '/api/shared-document/pdf',
+];
 
 /** Adds the access token to the portal's own API calls and renews it once when the server refuses it. */
 export const authInterceptor: HttpInterceptorFn = (request, next) => {

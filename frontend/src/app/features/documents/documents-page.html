@@ -85,6 +85,15 @@
                 [attr.aria-label]="'View ' + entry.document.name + ' of ' + entry.project.code"
                 >View</a
               >
+              @if (canShare(entry)) {
+                <button
+                  matButton="filled"
+                  [attr.aria-label]="'Share ' + entry.document.name + ' of ' + entry.project.code"
+                  (click)="share(entry)"
+                >
+                  Share
+                </button>
+              }
               @if (canDelete(entry)) {
                 <button
                   class="danger"
@@ -107,4 +116,5 @@
       </tbody>
     </table>
   </div>
+  <app-link-list [documents]="all()" />
 }

@@ -19,6 +19,7 @@ import com.kalyancomputers.portal.user.Role;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
@@ -31,10 +32,11 @@ import org.springframework.web.multipart.MultipartFile;
 /**
  * The admin sees everything. Others see a document only when it is current, its kind is not for the admin only, and
  * they may see the documents of its project: an engineer of own projects, an officer of own areas.
+ * A temporary link opens a current document of any kind, as long as its project is not archived.
  * An upload is checked first, then sent to the storage, then saved. The database is not kept waiting for the storage.
  */
 @Service
-class DocumentService {
+class DocumentService implements SharedDocuments {
 
     record Pdf(String fileName, byte[] content) {
     }
@@ -90,6 +92,35 @@ class DocumentService {
         byte[] content = storage.read(document.getStorageId());
         log.info("DOCUMENT_VIEWED id={} project={}", id, document.getProjectId());
         return new Pdf(document.getFileName(), content);
+    }
+
+    @Override
+    public SharedDocument checkMayBeShared(Long id, CurrentUser admin) {
+        Document document = find(id, admin);
+        if (!document.isCurrent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "NOT_CURRENT",
+                    "This document is replaced or deleted and cannot be shared.");
+        }
+        return describe(document, projects.checkNotArchived(document.getProjectId(), admin));
+    }
+
+    @Override
+    public Optional<SharedDocument> findShared(Long id) {
+        return documents.findById(id).filter(Document::isCurrent)
+                .flatMap(document -> projects.findNotArchived(document.getProjectId())
+                        .map(project -> describe(document, project)));
+    }
+
+    @Override
+    public Optional<byte[]> readShared(Long id) {
+        return findShared(id).flatMap(shared -> documents.findById(id))
+                .map(document -> storage.read(document.getStorageId()));
+    }
+
+    private static SharedDocument describe(Document document, ProjectRef project) {
+        String number = document.getOrderNumber();
+        return new SharedDocument(document.getId(), document.getName() + (number == null ? "" : " " + number),
+                document.getFileName(), project.code());
     }
 
     void add(NewDocumentRequest request, CurrentUser admin) {

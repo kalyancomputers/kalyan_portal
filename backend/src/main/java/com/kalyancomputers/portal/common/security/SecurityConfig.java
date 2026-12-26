@@ -26,7 +26,7 @@ class SecurityConfig {
 
     /** These work without an access token. */
     private static final Set<String> PUBLIC = Set.of("/api/auth/login", "/api/auth/refresh", "/api/auth/logout",
-            "/api/client-errors");
+            "/api/client-errors", "/api/shared-document", "/api/shared-document/pdf");
 
     @Bean
     SecurityFilterChain api(HttpSecurity http, SecurityErrorHandler errors,

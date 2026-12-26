@@ -97,6 +97,7 @@ abstract class IntegrationTest {
         drive.reset();
         jdbc.update("delete from audit_log");
         jdbc.update("delete from refresh_tokens");
+        jdbc.update("delete from document_links");
         jdbc.update("delete from documents");
         jdbc.update("delete from project_stages");
         jdbc.update("delete from projects");

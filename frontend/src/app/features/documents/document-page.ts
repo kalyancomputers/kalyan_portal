@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { ActivatedRoute, Router } from '@angular/router';
 import { errorMessage } from '../../core/errors/api-error';
 import { PdfViewer } from '../../shared/pdf-viewer';
+import { savePdf } from '../../shared/save-pdf';
 import { DocumentWithProject, Documents, ProjectDocument } from './documents';
 
 /** Shows one PDF and lets the user download it. The same page for all roles. */
@@ -89,16 +90,7 @@ export class DocumentPage {
 
   /** Saves the PDF that is already loaded, under its own file name. */
   protected download(): void {
-    const { fileName } = this.document()!;
-    const url = URL.createObjectURL(
-      new Blob([this.content()!.slice()], { type: 'application/pdf' }),
-    );
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = /\.pdf$/i.test(fileName) ? fileName : `${fileName}.pdf`;
-    link.click();
-    // Later, because some browsers read the file only after the click
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    savePdf(this.content()!, this.document()!.fileName);
   }
 
   async #load(): Promise<void> {

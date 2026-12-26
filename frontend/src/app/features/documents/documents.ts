@@ -112,7 +112,7 @@ export class Documents {
 }
 
 /** For a PDF request, Angular also delivers the server's error message as a file. */
-async function withReadableBody(error: unknown): Promise<unknown> {
+export async function withReadableBody(error: unknown): Promise<unknown> {
   if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) {
     return error;
   }

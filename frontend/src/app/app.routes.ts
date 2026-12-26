@@ -19,6 +19,12 @@ export const routes: Routes = [
       import('./features/auth/change-password-page').then((m) => m.ChangePasswordPage),
   },
   {
+    // For people without a login who have a temporary link. The secret is in the part after #
+    path: 'shared',
+    title: 'Shared document - Kalyan Computers',
+    loadComponent: () => import('./features/sharing/shared-page').then((m) => m.SharedPage),
+  },
+  {
     // Every other screen goes here, as a child of the page with the top bar
     path: '',
     canActivate: [readyToWorkGuard],

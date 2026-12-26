@@ -136,6 +136,18 @@
         </rollingPolicy>
     </appender>
 
+    <appender name="SHARING" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_DIR}/sharing.log</file>
+        <encoder><pattern>${LINE}</pattern><charset>UTF-8</charset></encoder>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_DIR}/archive/sharing.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <maxFileSize>20MB</maxFileSize>
+            <maxHistory>90</maxHistory>
+            <totalSizeCap>1GB</totalSizeCap>
+            <cleanHistoryOnStart>true</cleanHistoryOnStart>
+        </rollingPolicy>
+    </appender>
+
     <!-- One file per category. Errors also go to error.log. -->
     <logger name="portal.security" level="INFO" additivity="false">
         <appender-ref ref="CONSOLE"/><appender-ref ref="SECURITY"/><appender-ref ref="ERROR"/>
@@ -171,6 +183,9 @@
     </logger>
     <logger name="com.kalyancomputers.portal.document" level="INFO" additivity="false">
         <appender-ref ref="CONSOLE"/><appender-ref ref="DOCUMENT"/><appender-ref ref="ERROR"/>
+    </logger>
+    <logger name="com.kalyancomputers.portal.sharing" level="INFO" additivity="false">
+        <appender-ref ref="CONSOLE"/><appender-ref ref="SHARING"/><appender-ref ref="ERROR"/>
     </logger>
     <logger name="com.kalyancomputers.portal.common.storage" level="INFO" additivity="false">
         <appender-ref ref="CONSOLE"/><appender-ref ref="DOCUMENT"/><appender-ref ref="ERROR"/>
