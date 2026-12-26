@@ -3,8 +3,10 @@ package com.kalyancomputers.portal.location;
 import com.kalyancomputers.portal.common.exception.ApiException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 
@@ -45,6 +47,20 @@ public class AreaTree {
         if (!unknown.isEmpty()) {
             throw new ApiException(HttpStatus.CONFLICT, "AREA_NOT_FOUND",
                     "A chosen area no longer exists. Reload the page and choose again.");
+        }
+        return result;
+    }
+
+    /** Every taluka by its ID. */
+    public Map<Long, TalukaPath> talukas() {
+        Map<Long, TalukaPath> result = new HashMap<>();
+        for (DivisionResponse division : divisions) {
+            for (DivisionResponse.SubDivisionResponse sub : division.subDivisions()) {
+                for (DivisionResponse.TalukaResponse taluka : sub.talukas()) {
+                    result.put(taluka.id(), new TalukaPath(division.id(), division.name(), sub.id(), sub.name(),
+                            taluka.id(), taluka.name()));
+                }
+            }
         }
         return result;
     }

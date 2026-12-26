@@ -25,7 +25,7 @@ import { NamedArea } from '../people/people.models';
         Documents of these areas will appear here once that part of the portal is ready.
       </div>
     } @else {
-      <div class="card">Projects will appear here once that part of the portal is ready.</div>
+      <div class="card">The dashboard will appear here once that part of the portal is ready.</div>
     }
   `,
 })

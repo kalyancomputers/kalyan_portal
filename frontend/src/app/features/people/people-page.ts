@@ -7,7 +7,9 @@ import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { errorMessage } from '../../core/errors/api-error';
 import { Confirm } from '../../shared/confirm-dialog';
+import { Toast } from '../../shared/toast';
 import { Division } from '../locations/location.models';
+import { Project, isOpen } from '../projects/project.models';
 import { PasswordDialog } from './password-dialog';
 import { PeopleKind, Person, TemporaryPassword } from './people.models';
 import { PersonDialog, PersonDialogData, PersonDialogResult } from './person-dialog';
@@ -23,14 +25,16 @@ export class PeoplePage {
   readonly #http = inject(HttpClient);
   readonly #dialog = inject(MatDialog);
   readonly #confirm = inject(Confirm);
+  readonly #toast = inject(Toast);
   protected readonly kind = inject(ActivatedRoute).snapshot.data['kind'] as PeopleKind;
 
   protected readonly people = signal<Person[]>([]);
+  readonly #projects = signal<Project[]>([]);
   protected readonly loaded = signal(false);
   protected readonly error = signal('');
 
   constructor() {
-    void this.#run(() => Promise.resolve());
+    void this.#load();
   }
 
   protected edit(person?: Person): Promise<void> {
@@ -46,7 +50,9 @@ export class PeoplePage {
       const result = await firstValueFrom(dialog.afterClosed());
       if (result && result !== true) {
         await this.#showPassword(result);
+        return `${result.username} added.`;
       }
+      return !!result && `${person?.fullName} saved.`;
     });
   }
 
@@ -64,6 +70,7 @@ export class PeoplePage {
           ),
         );
       }
+      return sure && `Password of ${person.fullName} reset.`;
     });
   }
 
@@ -79,6 +86,7 @@ export class PeoplePage {
       if (sure) {
         await firstValueFrom(this.#http.put(`${this.#url(person)}/active`, { active }));
       }
+      return sure && `${person.fullName} is now ${active ? 'active' : 'inactive'}.`;
     });
   }
 
@@ -92,7 +100,36 @@ export class PeoplePage {
       if (sure) {
         await firstValueFrom(this.#http.delete(this.#url(person)));
       }
+      return sure && `${person.fullName} deleted.`;
     });
+  }
+
+  protected allProjects(person: Person): number {
+    return this.#projectsOf(person).length;
+  }
+
+  protected openProjects(person: Person): number {
+    return this.#projectsOf(person).filter(isOpen).length;
+  }
+
+  /** Assigned to an engineer, or in the areas of an officer. */
+  #projectsOf(person: Person): Project[] {
+    if (!this.kind.withAreas) {
+      return this.#projects().filter((project) => project.engineerId === person.id);
+    }
+    return this.#projects().filter(
+      ({ archived, place }) =>
+        !archived &&
+        person.areas.some(
+          ({ level, id }) =>
+            id ===
+            {
+              DIVISION: place.divisionId,
+              SUB_DIVISION: place.subDivisionId,
+              TALUKA: place.talukaId,
+            }[level],
+        ),
+    );
   }
 
   #url(person: Person): string {
@@ -109,12 +146,31 @@ export class PeoplePage {
     await firstValueFrom(dialog.afterClosed());
   }
 
-  /** Does something, then loads the list again. */
-  async #run(action: () => Promise<void>): Promise<void> {
+  /** Shows the returned message when something was done, then loads the list again. */
+  async #run(action: () => Promise<string | false>): Promise<void> {
+    this.#toast.clear();
+    try {
+      const done = await action();
+      if (!done) {
+        return;
+      }
+      this.#toast.success(done);
+    } catch (error) {
+      this.#toast.error(error);
+      return;
+    }
+    await this.#load();
+  }
+
+  async #load(): Promise<void> {
     this.error.set('');
     try {
-      await action();
-      this.people.set(await firstValueFrom(this.#http.get<Person[]>(this.kind.url)));
+      const [people, projects] = await Promise.all([
+        firstValueFrom(this.#http.get<Person[]>(this.kind.url)),
+        firstValueFrom(this.#http.get<Project[]>('/api/projects')),
+      ]);
+      this.people.set(people);
+      this.#projects.set(projects);
       this.loaded.set(true);
     } catch (error) {
       this.error.set(errorMessage(error));

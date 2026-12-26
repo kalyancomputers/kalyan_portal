@@ -6,7 +6,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { firstValueFrom } from 'rxjs';
-import { errorMessage } from '../../core/errors/api-error';
+import { Toast } from '../../shared/toast';
 import { Division } from '../locations/location.models';
 import { AreaPicker } from './area-picker';
 import { AreaRef, PeopleKind, Person, TemporaryPassword } from './people.models';
@@ -35,6 +35,7 @@ export type PersonDialogResult = TemporaryPassword | true | undefined;
 })
 export class PersonDialog {
   readonly #http = inject(HttpClient);
+  readonly #toast = inject(Toast);
   readonly #dialog = inject<MatDialogRef<PersonDialog, PersonDialogResult>>(MatDialogRef);
   protected readonly data = inject<PersonDialogData>(MAT_DIALOG_DATA);
 
@@ -54,7 +55,6 @@ export class PersonDialog {
   );
   protected readonly submitted = signal(false);
   protected readonly busy = signal(false);
-  protected readonly error = signal('');
 
   protected get areaMissing(): boolean {
     return this.data.kind.withAreas && this.areas().length === 0;
@@ -67,7 +67,7 @@ export class PersonDialog {
       return;
     }
     this.busy.set(true);
-    this.error.set('');
+    this.#toast.clear();
     const { username, ...fields } = this.form.getRawValue();
     const details = { ...fields, areas: this.data.kind.withAreas ? this.areas() : [] };
     const { url } = this.data.kind;
@@ -81,7 +81,7 @@ export class PersonDialog {
         );
       }
     } catch (error) {
-      this.error.set(errorMessage(error));
+      this.#toast.error(error);
     } finally {
       this.busy.set(false);
     }

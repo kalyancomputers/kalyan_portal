@@ -28,6 +28,53 @@ html {
       on-surface-variant: #5b6880,
     )
   );
+  @include mat.datepicker-overrides(
+    (
+      calendar-container-background-color: #ffffff,
+      calendar-container-shape: 10px,
+      calendar-container-elevation-shadow: 0 10px 28px rgb(11 31 58 / 22%),
+      calendar-date-text-color: #14213c,
+      calendar-date-selected-state-background-color: #14315c,
+      calendar-date-hover-state-background-color: #e6eefb,
+      calendar-date-focus-state-background-color: #e6eefb,
+      calendar-date-today-outline-color: var(--portal-orange),
+      calendar-date-today-selected-state-outline-color: var(--portal-orange),
+      calendar-date-disabled-state-text-color: #b3bccb,
+      calendar-header-text-color: #5b6880,
+      calendar-header-text-weight: 600,
+      calendar-header-divider-color: transparent,
+      calendar-period-button-text-color: #ffffff,
+      calendar-period-button-text-weight: 600,
+      calendar-period-button-icon-color: #ffffff,
+      calendar-navigation-button-icon-color: #ffffff,
+      toggle-icon-color: #14315c,
+      toggle-active-state-icon-color: var(--portal-orange),
+    )
+  );
+  @include mat.select-overrides(
+    (
+      panel-background-color: #ffffff,
+      container-elevation-shadow: 0 10px 28px rgb(11 31 58 / 18%),
+      enabled-arrow-color: #14315c,
+      focused-arrow-color: var(--portal-orange),
+      placeholder-text-color: #5b6880,
+    )
+  );
+  @include mat.option-overrides(
+    (
+      hover-state-layer-color: #f1f5fc,
+      focus-state-layer-color: #f1f5fc,
+      selected-state-layer-color: #e1eafa,
+      selected-state-label-text-color: #14315c,
+    )
+  );
+  @include mat.snack-bar-overrides(
+    (
+      container-color: #ffffff,
+      container-shape: 8px,
+      supporting-text-color: #14213c,
+    )
+  );
   @include mat.dialog-overrides(
     (
       container-shape: 8px,
@@ -70,7 +117,8 @@ body {
   flex-direction: column;
   gap: 0.25rem;
 
-  label {
+  label,
+  .label {
     font-weight: 500;
   }
 
@@ -132,6 +180,26 @@ input::-ms-reveal {
   color: var(--mat-sys-on-surface-variant);
 }
 
+.card h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+// Title on the left, buttons on the right
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0 1rem;
+
+  > button,
+  > a {
+    margin-bottom: 1rem;
+  }
+}
+
 // For buttons that delete something
 .danger {
   @include mat.button-overrides(
@@ -159,6 +227,61 @@ input::-ms-reveal {
     background: #dff3e6;
     color: #1f6b3a;
   }
+
+  &.ALLOTTED {
+    background: #dfeafb;
+    color: #1c4a86;
+  }
+
+  &.STARTED {
+    background: #fdeedb;
+    color: #8a4b00;
+  }
+
+  &.COMPLETED,
+  &.RECEIVED {
+    background: #dff3e6;
+    color: #1f6b3a;
+  }
+
+  &.TS_UPLOADED {
+    background: #ece3fa;
+    color: #5b2f9c;
+  }
+
+  &.COURIER {
+    background: #fdf3c4;
+    color: #6e5500;
+  }
+}
+
+@mixin cards {
+  thead {
+    display: none;
+  }
+
+  tr {
+    display: block;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--portal-card-line);
+
+    &:last-child {
+      border: 0;
+    }
+  }
+
+  td {
+    display: block;
+    padding: 0.25rem 0;
+    border: 0;
+
+    &[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      color: var(--mat-sys-on-surface-variant);
+      font-size: 0.75rem;
+    }
+  }
 }
 
 // A table that becomes one block per row on phones. Give each cell a data-label.
@@ -180,31 +303,81 @@ input::-ms-reveal {
   }
 
   @media (max-width: 48rem) {
-    thead {
-      display: none;
-    }
+    @include cards;
+  }
 
-    tr {
-      display: block;
-      padding: 0.5rem 0;
-      border-bottom: 1px solid var(--portal-card-line);
+  // For tables with many columns
+  &.wide {
+    @media (max-width: 80rem) {
+      @include cards;
 
-      &:last-child {
-        border: 0;
+      tr {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+        gap: 0 1rem;
+      }
+
+      td:not([data-label]) {
+        grid-column: 1 / -1;
       }
     }
+  }
+}
 
-    td {
-      display: block;
-      padding: 0.25rem 0;
-      border: 0;
+// The calendar of app-date-field: a navy band with month and arrows, like the side menu
+.portal-calendar .mat-calendar-header {
+  padding: 0.25rem 0.5rem;
+  border-radius: 10px 10px 0 0;
+  background: var(--portal-navy-dark);
+}
 
-      &[data-label]::before {
-        content: attr(data-label);
-        display: block;
-        color: var(--mat-sys-on-surface-variant);
-        font-size: 0.75rem;
-      }
-    }
+.portal-calendar .mat-calendar-controls {
+  margin: 0;
+}
+
+.portal-calendar .mat-calendar-content {
+  padding-top: 0.5rem;
+}
+
+// The band already names the month
+.portal-calendar mat-month-view .mat-calendar-body {
+  tr[aria-hidden='true'] {
+    display: none;
+  }
+
+  .mat-calendar-body-label {
+    color: transparent;
+  }
+}
+
+// The open list of a dropdown
+html .mat-mdc-select-panel.mat-mdc-select-panel {
+  max-height: 22rem;
+  margin: 0.25rem 0;
+  padding: 0.25rem;
+  border: 1px solid var(--portal-card-line);
+  border-radius: 8px;
+
+  .mat-mdc-option {
+    min-height: 2.5rem;
+    border-radius: 6px;
+  }
+
+  .mdc-list-item--selected .mdc-list-item__primary-text {
+    font-weight: 600;
+  }
+}
+
+// Success and error messages, below the top bar
+.portal-toast.mat-mdc-snack-bar-container {
+  margin-top: 4.5rem;
+
+  .mat-mdc-snackbar-surface {
+    border: 1px solid var(--portal-card-line);
+    border-left: 5px solid #1f7a43;
+  }
+
+  &.error .mat-mdc-snackbar-surface {
+    border-left-color: #a3271d;
   }
 }

@@ -1,0 +1,56 @@
+.filters {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+
+  mat-form-field {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+
+  .search {
+    flex-grow: 2;
+    --mat-form-field-container-text-size: 0.875rem;
+  }
+}
+
+.code {
+  white-space: nowrap;
+}
+
+.name {
+  color: #1c4a86;
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.bar {
+  width: 4.5rem;
+  height: 6px;
+  border-radius: 3px;
+  background: #e3e8f1;
+
+  div {
+    height: 100%;
+    border-radius: 3px;
+    background: var(--mat-sys-primary);
+  }
+}
+
+.delayed {
+  color: #a3271d;
+  font-weight: 600;
+}
+
+.actions {
+  white-space: nowrap;
+
+  * + * {
+    margin-left: 0.375rem;
+  }
+}

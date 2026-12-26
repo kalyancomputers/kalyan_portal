@@ -17,7 +17,9 @@ Private internal app for an agency handling Roads & Buildings work. Not an offic
 ## Rules
 - All permissions are enforced by the backend. Angular route guards are not security.
 - JWT access token (15 min, kept in memory) plus rotating HttpOnly refresh cookie. Passwords hashed with BCrypt. A login ends after 1 day without use and after 7 days at most. Passwords have at least 10 characters.
-- Project stages: date allotted, survey, soft copy submitted, hard copy submitted. A submitted step cannot be edited or reverted by the user.
+- Seven project stages, strictly in this order: date allotted, survey, soft copy submitted, hard copy submitted, TS order uploaded, sent by courier, received. Engineers submit survey, soft copy and hard copy of their own projects; the admin can submit all stages. A submitted stage cannot be edited or reverted by the engineer. The admin can correct a date or take back the last stage, always with a reason that goes to the audit log.
+- Stage dates are never in the future (Indian time) or before the stage before. The allotment date and the engineer are given together; without them a project is pending.
+- Only pending projects can be deleted. Others are archived: read-only, and visible only to the admin.
 - TS order can be uploaded by admin only after the hard copy is submitted.
 - An officer always has at least one area (division, sub division or taluka), when added and when edited. An area covers everything under it. Step 8 must filter every officer request on the server by these areas (`PersonService.findAreas`).
 - Engineers and officers get a temporary password made by the server. It is shown to the admin once, never logged, and must be changed at the first login. Setting someone inactive or resetting their password ends their logins.
@@ -50,12 +52,18 @@ Private internal app for an agency handling Roads & Buildings work. Not an offic
 - Frontend `src/app`: `core`, `layout`, `shared`, `features`
 - Screens are in English only, navy and orange theme (`src/styles.scss`). The owner's PDF design decides the look, the rules in this file decide what each role can do. New screens are children of `MainLayout` in `app.routes.ts`.
 - Error messages name the actual fault (`errorMessage` in `core/errors/api-error.ts`), except that a refused login never says whether the username or the password was wrong.
+- Dates use `<app-date-field>` (`shared/date-field.ts`), never `type="date"`; dropdowns use `mat-select`, never a plain `<select>`. The result of an action is shown with `Toast` (`shared/toast.ts`). A problem with one field stays next to the field, and a page that cannot load says so in the page.
 - Login is by username only.
 - The access token stays in memory (`AuthService`), never in browser storage. Only one tab may refresh at a time (`navigator.locks`): using a refresh token twice ends the login.
 - DB user is `kc`, database `kalyan_portal`.
 
 ## Plan and status
-Done: project setup; step 1 (Flyway V1 `users`, `refresh_tokens`); step 2 (backend login, V2 `audit_log`, V3 login expiry, logging); step 3 (`--create-admin` and `--reset-admin-password` commands, run by the owner); step 4 (login screen, change password, home placeholder, browser error reports); step 5 (navy look, side menu, Divisions & Talukas, V4 locations); step 6 (Engineers & Staff, Government Officers with areas, temporary passwords, V5).
-Next (each needs the owner's approval): 7 Projects, progress, stage timelines; 8 Documents in Google Drive, TS order, officers' page; 9 Temporary links; 10 BOQ; 11 Dashboard and calendar. Before 7, ask about the stages "sent by courier" and "received", which are only in the design.
+Done: project setup; step 1 (Flyway V1 `users`, `refresh_tokens`); step 2 (backend login, V2 `audit_log`, V3 login expiry, logging); step 3 (`--create-admin` and `--reset-admin-password` commands, run by the owner); step 4 (login screen, change password, home placeholder, browser error reports); step 5 (navy look, side menu, Divisions & Talukas, V4 locations); step 6 (Engineers & Staff, Government Officers with areas, temporary passwords, V5); step 7 (projects, progress, stage timelines, V6).
+Next (each needs the owner's approval): 8 Documents in Google Drive, TS order, officers' page; 9 Temporary links; 10 BOQ; 11 Dashboard and calendar.
+
+Step 8 must also add, as in the design:
+- PDF upload (allotment order) with a document name in the "Allotment" part of the project form.
+- The stage "TS order uploaded" on the project page: number, date and PDF, admin only, after the hard copy. Until then no project can get past the hard copy (`Stage.needsOnlyADate`). Decide what happens to the PDF when this stage is taken back.
+- The "Documents" part of the project page.
 
 Work in small steps and show the plan before large changes.

@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { adminGuard } from './core/auth/admin.guard';
 import { loggedInGuard, loggedOutGuard, readyToWorkGuard } from './core/auth/auth.guards';
+import { dashboardGuard, projectsGuard } from './core/auth/project.guards';
 import { ENGINEERS, OFFICERS } from './features/people/people.models';
 
 export const routes: Routes = [
@@ -26,7 +27,42 @@ export const routes: Routes = [
       {
         path: '',
         title: 'Dashboard - Kalyan Computers Portal',
+        canActivate: [dashboardGuard],
         loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
+      },
+      {
+        path: 'projects',
+        title: 'Projects - Kalyan Computers Portal',
+        canActivate: [projectsGuard],
+        loadComponent: () =>
+          import('./features/projects/projects-page').then((m) => m.ProjectsPage),
+      },
+      {
+        path: 'projects/new',
+        title: 'Create project - Kalyan Computers Portal',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/projects/project-form-page').then((m) => m.ProjectFormPage),
+      },
+      {
+        path: 'projects/:id',
+        title: 'Project - Kalyan Computers Portal',
+        canActivate: [projectsGuard],
+        loadComponent: () => import('./features/projects/project-page').then((m) => m.ProjectPage),
+      },
+      {
+        path: 'projects/:id/edit',
+        title: 'Edit project - Kalyan Computers Portal',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/projects/project-form-page').then((m) => m.ProjectFormPage),
+      },
+      {
+        path: 'stage-timelines',
+        title: 'Stage timelines - Kalyan Computers Portal',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/projects/stage-timelines-page').then((m) => m.StageTimelinesPage),
       },
       {
         path: 'locations',

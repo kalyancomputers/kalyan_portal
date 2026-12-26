@@ -1,0 +1,181 @@
+<div class="heading">
+  <div>
+    <h1 class="page-title">Projects</h1>
+    <p class="page-subtitle">
+      @if (loaded()) {
+        {{ shown().length }} of {{ total() }}
+        {{ admin ? (archived() ? 'archived projects' : 'projects') : 'assigned to you' }}
+      }
+    </p>
+  </div>
+  @if (admin) {
+    <a matButton="filled" routerLink="/projects/new">+ Create project</a>
+  }
+</div>
+
+@if (error()) {
+  <p class="form-error" role="alert">{{ error() }}</p>
+}
+
+@if (loaded()) {
+  <div class="card">
+    <div class="filters field">
+      <mat-form-field class="search" appearance="outline" subscriptSizing="dynamic">
+        <mat-icon matIconPrefix>search</mat-icon>
+        <input
+          matInput
+          #searchBox
+          type="search"
+          placeholder="Search ID or name"
+          aria-label="Search ID or name"
+          (input)="search.set(searchBox.value)"
+        />
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-select aria-label="Status" [value]="status()" (valueChange)="status.set($event)">
+          <mat-option value="">All statuses</mat-option>
+          @for (entry of statuses; track entry[0]) {
+            <mat-option [value]="entry[0]">{{ entry[1] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-select
+          aria-label="Division"
+          [value]="division()"
+          (valueChange)="selectDivision($event)"
+        >
+          <mat-option value="">All divisions</mat-option>
+          @for (entry of divisions(); track entry.id) {
+            <mat-option [value]="entry.id">{{ entry.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-select
+          aria-label="Sub division"
+          [value]="subDivision()"
+          (valueChange)="subDivision.set($event)"
+        >
+          <mat-option value="">All sub divisions</mat-option>
+          @for (entry of subDivisions(); track entry.id) {
+            <mat-option [value]="entry.id">{{ entry.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (admin) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-select
+            aria-label="Engineer"
+            [value]="engineer()"
+            (valueChange)="engineer.set($event)"
+          >
+            <mat-option value="">All engineers</mat-option>
+            @for (entry of engineers(); track entry.id) {
+              <mat-option [value]="entry.id">{{ entry.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <button matButton="outlined" (click)="archived.set(!archived())">
+          {{ archived() ? 'Back to current projects' : 'Show archived (' + archivedCount() + ')' }}
+        </button>
+      }
+    </div>
+
+    <table class="list wide">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Division</th>
+          <th>Sub division</th>
+          <th>Engineer</th>
+          <th>Start date</th>
+          <th>Progress</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (project of shown(); track project.id) {
+          <tr>
+            <td>
+              <b class="code">{{ project.code }}</b>
+            </td>
+            <td>
+              <a class="name" [routerLink]="['/projects', project.id]">{{ project.name }}</a>
+            </td>
+            <td data-label="Division">{{ project.place.division }}</td>
+            <td data-label="Sub division">{{ project.place.subDivision }}</td>
+            <td data-label="Engineer">{{ project.engineer ?? 'Not assigned' }}</td>
+            <td data-label="Start date">
+              {{ (project.stages[0].doneOn | date: 'dd MMM yyyy') ?? '—' }}
+            </td>
+            <td data-label="Progress">
+              <b>{{ percent(project) }}%</b>
+              <div class="bar"><div [style.width.%]="percent(project)"></div></div>
+            </td>
+            <td data-label="Status">
+              <span class="chip" [class]="project.status">{{ statusNames[project.status] }}</span>
+              @if (project.delayedByDays > 0) {
+                <div class="delayed">
+                  Delayed by {{ project.delayedByDays }}
+                  {{ project.delayedByDays === 1 ? 'day' : 'days' }}
+                </div>
+              }
+            </td>
+            <td class="actions">
+              <a
+                matButton="outlined"
+                [routerLink]="['/projects', project.id]"
+                [attr.aria-label]="'Progress of ' + project.code"
+                >Progress</a
+              >
+              @if (admin) {
+                @if (project.archived) {
+                  <button
+                    matButton="outlined"
+                    [attr.aria-label]="'Restore ' + project.code"
+                    (click)="setArchived(project, false)"
+                  >
+                    Restore
+                  </button>
+                } @else {
+                  <a
+                    matButton="outlined"
+                    [routerLink]="['/projects', project.id, 'edit']"
+                    [attr.aria-label]="'Edit ' + project.code"
+                    >Edit</a
+                  >
+                  @if (project.status === 'PENDING') {
+                    <button
+                      matButton="outlined"
+                      [attr.aria-label]="'Delete ' + project.code"
+                      (click)="remove(project)"
+                    >
+                      Delete
+                    </button>
+                  } @else {
+                    <button
+                      matButton="outlined"
+                      [attr.aria-label]="'Archive ' + project.code"
+                      (click)="setArchived(project, true)"
+                    >
+                      Archive
+                    </button>
+                  }
+                }
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td class="muted" colspan="9">
+              {{ total() ? 'No project matches the filters.' : 'No projects yet.' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

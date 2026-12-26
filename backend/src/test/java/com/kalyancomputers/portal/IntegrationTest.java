@@ -81,6 +81,8 @@ abstract class IntegrationTest {
         assertThat(jdbc.queryForObject("select database()", String.class)).isEqualTo(TestDatabaseGuard.TEST_DATABASE);
         jdbc.update("delete from audit_log");
         jdbc.update("delete from refresh_tokens");
+        jdbc.update("delete from project_stages");
+        jdbc.update("delete from projects");
         jdbc.update("delete from officer_areas");
         jdbc.update("delete from users");
         username = "u" + UUID.randomUUID().toString().substring(0, 8);

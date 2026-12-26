@@ -1,0 +1,123 @@
+<h1 class="page-title">{{ id ? 'Edit project' : 'Create project' }}</h1>
+<p class="page-subtitle">
+  {{ id ? project()?.code : 'The project ID is given automatically when you save' }}
+</p>
+
+@if (loaded()) {
+  <form class="form" [formGroup]="form" (ngSubmit)="save()">
+    <section class="card">
+      <h2>Project</h2>
+      <div class="columns">
+        <div class="field name">
+          <label for="name">Project name *</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input matInput id="name" formControlName="name" autocomplete="off" />
+            <mat-error>Enter the project name, at most 200 characters.</mat-error>
+          </mat-form-field>
+        </div>
+        <div class="field">
+          <span class="label" id="divisionId-label">Division *</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-select
+              formControlName="divisionId"
+              aria-labelledby="divisionId-label"
+              placeholder="Select division"
+              (selectionChange)="divisionChanged()"
+            >
+              @for (entry of divisions(); track entry.id) {
+                <mat-option [value]="'' + entry.id">{{ entry.name }}</mat-option>
+              }
+            </mat-select>
+            <mat-error>Select the division.</mat-error>
+          </mat-form-field>
+        </div>
+        <div class="field">
+          <span class="label" id="subDivisionId-label">Sub division *</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-select
+              formControlName="subDivisionId"
+              aria-labelledby="subDivisionId-label"
+              [placeholder]="
+                form.value.divisionId ? 'Select sub division' : 'Select the division first'
+              "
+              (selectionChange)="subDivisionChanged()"
+            >
+              @for (entry of subDivisions(); track entry.id) {
+                <mat-option [value]="'' + entry.id">{{ entry.name }}</mat-option>
+              }
+            </mat-select>
+            <mat-error>Select the sub division.</mat-error>
+          </mat-form-field>
+        </div>
+        <div class="field">
+          <span class="label" id="talukaId-label">Taluka *</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-select
+              formControlName="talukaId"
+              aria-labelledby="talukaId-label"
+              [placeholder]="
+                form.value.subDivisionId ? 'Select taluka' : 'Select the sub division first'
+              "
+            >
+              @for (entry of talukas(); track entry.id) {
+                <mat-option [value]="'' + entry.id">{{ entry.name }}</mat-option>
+              }
+            </mat-select>
+            <mat-error>Select the taluka.</mat-error>
+          </mat-form-field>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Allotment</h2>
+      <div class="columns">
+        <div class="field">
+          <label for="allottedOn">Date allotted</label>
+          <app-date-field
+            inputId="allottedOn"
+            formControlName="allottedOn"
+            min="2000-01-01"
+            [max]="today"
+            [hint]="
+              allotted() ? 'Change it with &quot;Admin correction&quot; on the project page' : ''
+            "
+          />
+        </div>
+        <div class="field">
+          <span class="label" id="engineerId-label">Assign engineer</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-select
+              formControlName="engineerId"
+              aria-labelledby="engineerId-label"
+              placeholder="Select engineer"
+            >
+              @if (!allotted()) {
+                <mat-option value="">Not assigned</mat-option>
+              }
+              @for (entry of engineers(); track entry.id) {
+                <mat-option [value]="'' + entry.id">{{ entry.fullName }}</mat-option>
+              }
+            </mat-select>
+            <mat-error>Select the engineer.</mat-error>
+          </mat-form-field>
+        </div>
+      </div>
+      @if (!allotted()) {
+        <p class="muted">Leave both empty to keep the project pending.</p>
+      }
+    </section>
+
+    @if (error()) {
+      <p class="form-error" role="alert">{{ error() }}</p>
+    }
+    <div class="buttons">
+      <a matButton="outlined" [routerLink]="id ? ['/projects', id] : ['/projects']">Cancel</a>
+      <button matButton="filled" type="submit" [disabled]="busy()">
+        {{ busy() ? 'Saving...' : id ? 'Save' : 'Create project' }}
+      </button>
+    </div>
+  </form>
+} @else if (error()) {
+  <p class="form-error" role="alert">{{ error() }}</p>
+}

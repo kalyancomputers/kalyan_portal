@@ -20,6 +20,10 @@
           <th>Contact</th>
           @if (kind.withAreas) {
             <th>Access</th>
+            <th>Projects</th>
+          } @else {
+            <th>Open projects</th>
+            <th>All projects</th>
           }
           <th>Status</th>
           <th>Actions</th>
@@ -46,6 +50,10 @@
                   <div>{{ area.label }}</div>
                 }
               </td>
+              <td data-label="Projects">{{ allProjects(person) }}</td>
+            } @else {
+              <td data-label="Open projects">{{ openProjects(person) }}</td>
+              <td data-label="All projects">{{ allProjects(person) }}</td>
             }
             <td data-label="Status">
               <span class="chip" [class.good]="person.active">{{
@@ -81,7 +89,7 @@
           </tr>
         } @empty {
           <tr>
-            <td class="muted" [attr.colspan]="kind.withAreas ? 6 : 5">Nobody added yet.</td>
+            <td class="muted" colspan="7">Nobody added yet.</td>
           </tr>
         }
       </tbody>

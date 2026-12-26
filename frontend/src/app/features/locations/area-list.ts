@@ -3,8 +3,8 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { errorMessage } from '../../core/errors/api-error';
 import { Confirm } from '../../shared/confirm-dialog';
+import { Toast } from '../../shared/toast';
 import { Area } from './location.models';
 
 /** One column: a list of areas with add, rename and delete. */
@@ -16,6 +16,7 @@ import { Area } from './location.models';
 })
 export class AreaList {
   readonly #confirm = inject(Confirm);
+  readonly #toast = inject(Toast);
 
   readonly title = input.required<string>();
   readonly subtitle = input.required<string>();
@@ -33,24 +34,26 @@ export class AreaList {
   protected readonly changedName = new FormControl('', { nonNullable: true });
   protected readonly editingId = signal<number | null>(null);
   protected readonly busy = signal(false);
-  protected readonly error = signal('');
 
   protected async addArea(): Promise<void> {
     const name = this.newName.value.trim();
-    if (name && (await this.#run(() => this.add()(name)))) {
+    if (name && (await this.#run(() => this.add()(name), `${name} added.`))) {
       this.newName.reset();
     }
   }
 
   protected startRename(area: Area): void {
-    this.error.set('');
     this.changedName.setValue(area.name);
     this.editingId.set(area.id);
   }
 
   protected async saveRename(area: Area): Promise<void> {
     const name = this.changedName.value.trim();
-    if (name && (name === area.name || (await this.#run(() => this.rename()(area.id, name))))) {
+    if (
+      name &&
+      (name === area.name ||
+        (await this.#run(() => this.rename()(area.id, name), `${area.name} renamed to ${name}.`)))
+    ) {
       this.editingId.set(null);
     }
   }
@@ -62,21 +65,22 @@ export class AreaList {
       action: 'Delete',
     });
     if (sure) {
-      await this.#run(() => this.remove()(area.id));
+      await this.#run(() => this.remove()(area.id), `${area.name} deleted.`);
     }
   }
 
-  async #run(change: () => Promise<void>): Promise<boolean> {
+  async #run(change: () => Promise<void>, success: string): Promise<boolean> {
     if (this.busy()) {
       return false;
     }
     this.busy.set(true);
-    this.error.set('');
+    this.#toast.clear();
     try {
       await change();
+      this.#toast.success(success);
       return true;
     } catch (error) {
-      this.error.set(errorMessage(error));
+      this.#toast.error(error);
       return false;
     } finally {
       this.busy.set(false);

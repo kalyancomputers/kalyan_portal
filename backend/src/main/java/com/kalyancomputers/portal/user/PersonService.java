@@ -130,6 +130,10 @@ class PersonService {
             users.delete(user);
             users.flush();
         } catch (DataIntegrityViolationException e) {
+            if (String.valueOf(e.getMostSpecificCause().getMessage()).contains("fk_projects_engineer")) {
+                throw conflict("USER_HAS_PROJECTS", user.getFullName()
+                        + " is assigned to a project and cannot be deleted. Assign another engineer first.");
+            }
             throw conflict("USER_HAS_HISTORY", user.getFullName()
                     + " has already used the portal and cannot be deleted. Set them inactive instead.");
         }

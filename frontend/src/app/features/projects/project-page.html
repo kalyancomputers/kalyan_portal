@@ -1,0 +1,215 @@
+@if (loadError()) {
+  <p class="form-error" role="alert">{{ loadError() }}</p>
+  <a matButton="outlined" routerLink="/projects">Back to projects</a>
+}
+
+@if (project(); as project) {
+  <div class="heading">
+    <div>
+      <h1 class="page-title">{{ project.name }}</h1>
+      <p class="page-subtitle">
+        {{ project.code }} · {{ project.place.division }} / {{ project.place.subDivision }} /
+        {{ project.place.taluka }} · Engineer: {{ project.engineer ?? 'Not assigned' }}
+      </p>
+    </div>
+    <div class="heading-actions">
+      @if (project.archived) {
+        <span class="chip">Archived</span>
+      }
+      <span class="chip" [class]="project.status">{{ statusNames[project.status] }}</span>
+      <a matButton="outlined" routerLink="/projects">Back to projects</a>
+    </div>
+  </div>
+
+  <div class="columns">
+    <div class="main">
+      <section class="card">
+        <h2>Progress</h2>
+        <div class="progress">
+          <svg
+            viewBox="0 0 120 120"
+            role="img"
+            [attr.aria-label]="project.stagesDone + ' of ' + project.stages.length + ' completed'"
+          >
+            @for (entry of project.stages; track entry.stage) {
+              <circle
+                cx="60"
+                cy="60"
+                r="46"
+                pathLength="7"
+                stroke-dasharray="0.94 6.06"
+                [attr.stroke-dashoffset]="-$index"
+                [class.done]="entry.doneOn"
+                [class.next]="entry.stage === project.nextStage"
+              />
+            }
+            <text x="60" y="62">{{ project.stagesDone }} / {{ project.stages.length }}</text>
+            <text class="small" x="60" y="74">completed</text>
+          </svg>
+          <ul>
+            <li>
+              Current status: <b>{{ statusNames[project.status] }}</b>
+            </li>
+            @if (doneNames()) {
+              <li class="done">Completed: {{ doneNames() }}</li>
+            }
+            @if (project.nextStage) {
+              <li class="next">Next: {{ stageNames[project.nextStage] }}</li>
+            }
+            @if (laterNames()) {
+              <li class="later">Remaining after that: {{ laterNames() }}</li>
+            }
+          </ul>
+        </div>
+      </section>
+
+      @if (project.nextStage && !project.archived) {
+        <section class="card">
+          <h2>Next step</h2>
+          <b>{{ stageNames[project.nextStage] }}</b>
+          @if (project.canSubmitNext) {
+            <form
+              class="next-form"
+              (submit)="$event.preventDefault(); submitNext(project.nextStage)"
+            >
+              <div class="field">
+                <label for="doneOn">{{ stageNames[project.nextStage] }} on</label>
+                <app-date-field
+                  inputId="doneOn"
+                  [formControl]="doneOn"
+                  [min]="done().at(-1)?.doneOn ?? ''"
+                  [max]="today"
+                />
+              </div>
+              <button matButton="filled" type="submit" [disabled]="busy()">Submit</button>
+            </form>
+            <p class="warning">
+              {{
+                admin
+                  ? 'Once submitted, the engineer cannot edit it or move it back.'
+                  : 'Once submitted, this cannot be edited or moved back.'
+              }}
+            </p>
+          } @else if (project.nextStage === 'DATE_ALLOTTED') {
+            <p>Enter the date allotted and choose the engineer.</p>
+            <a matButton="filled" [routerLink]="['/projects', project.id, 'edit']">Allot project</a>
+          } @else if (project.nextStage === 'TS_ORDER' && admin) {
+            <p>
+              The TS order is uploaded with its PDF. This will be possible once the documents part
+              of the portal is ready.
+            </p>
+          } @else {
+            <p>The admin submits this stage. There is nothing for you to do now.</p>
+          }
+        </section>
+      }
+
+      @if (admin && done().length > 0 && !project.archived) {
+        <section class="card">
+          <h2>Admin correction</h2>
+          <form
+            class="form"
+            [formGroup]="correction"
+            (submit)="$event.preventDefault(); correctDate()"
+          >
+            <div class="field">
+              <span class="label" id="stage-label">Stage</span>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-select
+                  formControlName="stage"
+                  aria-labelledby="stage-label"
+                  placeholder="Select a completed stage"
+                  (selectionChange)="correctionStageChanged()"
+                >
+                  @for (entry of done(); track entry.stage) {
+                    <mat-option [value]="entry.stage">{{ stageNames[entry.stage] }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            </div>
+            @if (correction.controls.stage.value; as stage) {
+              <div class="field">
+                <label for="correctDate">Correct date</label>
+                <app-date-field
+                  inputId="correctDate"
+                  formControlName="doneOn"
+                  min="2000-01-01"
+                  [max]="today"
+                />
+              </div>
+              <div class="field">
+                <label for="reason">Reason *</label>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <input
+                    matInput
+                    id="reason"
+                    formControlName="reason"
+                    maxlength="300"
+                    autocomplete="off"
+                  />
+                </mat-form-field>
+              </div>
+              <div class="buttons">
+                @if (isLast(stage)) {
+                  <button
+                    class="danger"
+                    matButton="outlined"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="takeBack()"
+                  >
+                    Take back this stage
+                  </button>
+                }
+                <button matButton="filled" type="submit" [disabled]="busy()">
+                  Save corrected date
+                </button>
+              </div>
+            }
+            @if (correctionError()) {
+              <p class="form-error" role="alert">{{ correctionError() }}</p>
+            }
+          </form>
+        </section>
+      }
+    </div>
+
+    <section class="card">
+      <h2>
+        Timeline
+        @if (project.totalDays !== null) {
+          · total {{ project.totalDays }} {{ project.totalDays === 1 ? 'day' : 'days' }}
+        }
+      </h2>
+      <ol class="timeline">
+        @for (entry of project.stages; track entry.stage) {
+          <li [class.done]="entry.doneOn" [class.next]="entry.stage === project.nextStage">
+            <span class="number" aria-hidden="true">{{ $index + 1 }}</span>
+            <div>
+              <b>{{ stageNames[entry.stage] }}</b>
+              @if (entry.doneOn) {
+                <div>{{ entry.doneOn | date: 'dd MMM yyyy' }}</div>
+                @if (entry.days !== null) {
+                  <small>
+                    Took {{ entry.days }} {{ entry.days === 1 ? 'day' : 'days' }}
+                    @if (over(entry.days, entry.expectedDays); as over) {
+                      · {{ over }} over
+                    }
+                  </small>
+                }
+              } @else if (entry.stage === project.nextStage && entry.days !== null) {
+                <div>In progress</div>
+                <small class="so-far" [class.late]="project.delayedByDays > 0">
+                  {{ entry.days }} {{ entry.days === 1 ? 'day' : 'days' }} so far · expected
+                  {{ entry.expectedDays }} days
+                </small>
+              } @else {
+                <div>Not started</div>
+              }
+            </div>
+          </li>
+        }
+      </ol>
+    </section>
+  </div>
+}

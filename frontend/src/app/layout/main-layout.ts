@@ -9,7 +9,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { map } from 'rxjs';
 import { ROLE_NAMES, Role } from '../core/auth/auth.models';
 import { AuthService } from '../core/auth/auth.service';
-import { errorMessage } from '../core/errors/api-error';
+import { Toast } from '../shared/toast';
 
 interface MenuEntry {
   label: string;
@@ -19,10 +19,13 @@ interface MenuEntry {
 
 /** Add an entry when its screen is finished. The server decides what each role can really do. */
 const MENU: MenuEntry[] = [
-  { label: 'Dashboard', path: '/', roles: ['ADMIN', 'ENGINEER', 'OFFICER'] },
+  { label: 'Dashboard', path: '/', roles: ['ADMIN', 'OFFICER'] },
+  { label: 'Projects', path: '/projects', roles: ['ADMIN'] },
+  { label: 'My projects', path: '/projects', roles: ['ENGINEER'] },
   { label: 'Engineers & Staff', path: '/engineers', roles: ['ADMIN'] },
   { label: 'Divisions & Talukas', path: '/locations', roles: ['ADMIN'] },
   { label: 'Government Officers', path: '/officers', roles: ['ADMIN'] },
+  { label: 'Stage timelines', path: '/stage-timelines', roles: ['ADMIN'] },
 ];
 
 /** The side menu and top bar around every screen that needs a login. */
@@ -43,6 +46,7 @@ const MENU: MenuEntry[] = [
 export class MainLayout {
   readonly #auth = inject(AuthService);
   readonly #router = inject(Router);
+  readonly #toast = inject(Toast);
 
   protected readonly user = this.#auth.user;
   protected readonly roleName = computed(() => {
@@ -61,7 +65,6 @@ export class MainLayout {
   );
   /** Open beside the page on wide screens, closed until needed on phones. */
   protected readonly menuOpen = linkedSignal(() => !this.narrow());
-  protected readonly error = signal('');
 
   protected closeOnPhone(): void {
     if (this.narrow()) {
@@ -70,12 +73,11 @@ export class MainLayout {
   }
 
   protected async signOut(): Promise<void> {
-    this.error.set('');
     try {
       await this.#auth.logout();
       await this.#router.navigate(['/login']);
     } catch (error) {
-      this.error.set(`You are still signed in. ${errorMessage(error)}`);
+      this.#toast.error(error);
     }
   }
 }
