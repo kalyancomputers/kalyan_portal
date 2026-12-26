@@ -70,11 +70,11 @@ class ProjectController {
         service.correctDate(id, request, admin);
     }
 
-    @PostMapping("/{id}/take-back")
+    @PostMapping("/{id}/move-back")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void takeBackLastStage(@PathVariable Long id, @Valid @RequestBody TakeBackRequest request,
+    void moveBack(@PathVariable Long id, @Valid @RequestBody MoveBackRequest request,
             @AuthenticationPrincipal CurrentUser admin) {
-        service.takeBackLastStage(id, request, admin);
+        service.moveBack(id, request, admin);
     }
 
     @PutMapping("/{id}/archived")

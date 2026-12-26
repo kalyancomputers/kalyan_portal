@@ -150,15 +150,25 @@
                 </mat-form-field>
               </div>
               <div class="buttons">
-                @if (isLast(stage)) {
+                @if (namesAfter(stage).length > 0) {
                   <button
                     class="danger"
                     matButton="outlined"
                     type="button"
                     [disabled]="busy()"
-                    (click)="takeBack()"
+                    (click)="moveBack(stage)"
                   >
-                    Take back this stage
+                    Move back to this stage
+                  </button>
+                } @else if (stage === 'DATE_ALLOTTED') {
+                  <button
+                    class="danger"
+                    matButton="outlined"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="makePending()"
+                  >
+                    Make pending again
                   </button>
                 }
                 <button matButton="filled" type="submit" [disabled]="busy()">

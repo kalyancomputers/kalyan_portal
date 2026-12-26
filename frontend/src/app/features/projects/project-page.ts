@@ -76,8 +76,10 @@ export class ProjectPage {
     void this.#load();
   }
 
-  protected isLast(stage: Stage | ''): boolean {
-    return this.done().at(-1)?.stage === stage;
+  /** The names of the submitted stages after this one. They are removed when moving back to it. */
+  protected namesAfter(stage: Stage): string[] {
+    const done = this.done().map((entry) => entry.stage);
+    return done.slice(done.indexOf(stage) + 1).map((later) => STAGE_NAMES[later]);
   }
 
   protected over(days: number | null, expected: number | null): number {
@@ -121,26 +123,38 @@ export class ProjectPage {
     );
   }
 
-  protected async takeBack(): Promise<void> {
-    const { stage, reason } = this.correction.getRawValue();
-    if (!stage || !reason.trim()) {
+  protected moveBack(stage: Stage): Promise<void> {
+    const removed = this.namesAfter(stage);
+    return this.#moveBack(
+      stage,
+      `Move back to "${STAGE_NAMES[stage]}"?`,
+      `${removed.join(', ')} will be removed and must be submitted again.`,
+      `Moved back to "${STAGE_NAMES[stage]}".`,
+    );
+  }
+
+  protected makePending(): Promise<void> {
+    return this.#moveBack(
+      null,
+      'Make this project pending again?',
+      'The allotment date and the engineer will be removed.',
+      'The project is pending again.',
+    );
+  }
+
+  async #moveBack(
+    stage: Stage | null,
+    title: string,
+    text: string,
+    success: string,
+  ): Promise<void> {
+    const reason = this.correction.getRawValue().reason;
+    if (!reason.trim()) {
       this.correctionError.set('Enter the reason.');
       return;
     }
-    const sure = await this.#confirm.ask({
-      title: `Take back "${STAGE_NAMES[stage]}"?`,
-      text:
-        stage === 'DATE_ALLOTTED'
-          ? 'The project becomes pending again and its engineer is removed.'
-          : 'The stage counts as not submitted and must be submitted again.',
-      action: 'Take back',
-    });
-    if (sure) {
-      await this.#send(
-        `${this.#url}/take-back`,
-        { stage, reason },
-        `"${STAGE_NAMES[stage]}" taken back.`,
-      );
+    if (await this.#confirm.ask({ title, text, action: 'Move back' })) {
+      await this.#send(`${this.#url}/move-back`, { stage, reason }, success);
     }
   }
 

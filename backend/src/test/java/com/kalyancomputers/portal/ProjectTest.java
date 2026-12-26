@@ -91,26 +91,34 @@ class ProjectTest extends IntegrationTest {
     }
 
     @Test
-    void onlyTheAdminCorrectsAndTakesBack() throws Exception {
+    void onlyTheAdminCorrectsAndMovesBack() throws Exception {
         String url = create("Road", engineerId);
         submit(url, engineer, "SURVEY", TODAY);
         Map<String, Object> correction = Map.of("stage", "SURVEY", "doneOn", TODAY.minusDays(2).toString(),
                 "reason", "typing mistake");
-        Map<String, Object> takeBack = Map.of("stage", "SURVEY", "reason", "wrong project");
+        Map<String, Object> moveBack = Map.of("stage", "SURVEY", "reason", "wrong project");
 
         assertThat(status(body(post(url + "/correct-date"), correction), engineer)).isEqualTo(403);
-        assertThat(status(body(post(url + "/take-back"), takeBack), engineer)).isEqualTo(403);
+        assertThat(status(body(post(url + "/move-back"), moveBack), engineer)).isEqualTo(403);
         assertThat(status(body(post(url + "/correct-date"), Map.of("stage", "SURVEY", "doneOn", TODAY.toString(),
                 "reason", " ")), admin)).isEqualTo(400);
         assertThat(status(body(post(url + "/correct-date"), correction), admin)).isEqualTo(204);
-        assertThat(status(body(post(url + "/take-back"), Map.of("stage", "DATE_ALLOTTED", "reason", "x")), admin))
-                .isEqualTo(409);
-        assertThat(status(body(post(url + "/take-back"), takeBack), admin)).isEqualTo(204);
 
-        assertThat(read(url, admin)).contains("\"status\":\"ALLOTTED\"");
+        // Survey is the last stage, so there is nothing to move back
+        assertThat(status(body(post(url + "/move-back"), moveBack), admin)).isEqualTo(409);
+        submit(url, engineer, "SOFT_COPY", TODAY);
+        submit(url, engineer, "HARD_COPY", TODAY);
+        assertThat(status(body(post(url + "/move-back"), moveBack), admin)).isEqualTo(204);
+        assertThat(read(url, admin)).contains("\"stagesDone\":2", "\"nextStage\":\"SOFT_COPY\"");
+        assertThat(submit(url, engineer, "SOFT_COPY", TODAY)).isEqualTo(204);
+
+        assertThat(status(body(post(url + "/move-back"), Map.of("reason", "not allotted yet")), admin)).isEqualTo(204);
+        assertThat(read(url, admin)).contains("\"status\":\"PENDING\"", "\"engineerId\":null");
+        assertThat(status(get(url), engineer)).isEqualTo(404);
         assertThat(jdbc.queryForList("select detail from audit_log where entity_type = 'PROJECT'", String.class))
                 .anyMatch(detail -> detail.contains(TODAY + " -> " + TODAY.minusDays(2) + ", reason: typing mistake"))
-                .anyMatch(detail -> detail.contains("reason: wrong project"));
+                .anyMatch(detail -> detail.contains(
+                        "to SURVEY, removed SOFT_COPY " + TODAY + ", HARD_COPY " + TODAY + ", reason: wrong project"));
     }
 
     @Test

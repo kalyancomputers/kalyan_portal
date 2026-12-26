@@ -17,7 +17,7 @@ Private internal app for an agency handling Roads & Buildings work. Not an offic
 ## Rules
 - All permissions are enforced by the backend. Angular route guards are not security.
 - JWT access token (15 min, kept in memory) plus rotating HttpOnly refresh cookie. Passwords hashed with BCrypt. A login ends after 1 day without use and after 7 days at most. Passwords have at least 10 characters.
-- Seven project stages, strictly in this order: date allotted, survey, soft copy submitted, hard copy submitted, TS order uploaded, sent by courier, received. Engineers submit survey, soft copy and hard copy of their own projects; the admin can submit all stages. A submitted stage cannot be edited or reverted by the engineer. The admin can correct a date or take back the last stage, always with a reason that goes to the audit log.
+- Seven project stages, strictly in this order: date allotted, survey, soft copy submitted, hard copy submitted, TS order uploaded, sent by courier, received. Engineers submit survey, soft copy and hard copy of their own projects; the admin can submit all stages. A submitted stage cannot be edited or reverted by the engineer. The admin can correct a date or move the project back to any submitted stage, always with a reason that goes to the audit log. The chosen stage stays submitted and all stages after it are removed. Moving back to pending also removes the engineer.
 - Stage dates are never in the future (Indian time) or before the stage before. The allotment date and the engineer are given together; without them a project is pending.
 - Only pending projects can be deleted. Others are archived: read-only, and visible only to the admin.
 - TS order can be uploaded by admin only after the hard copy is submitted.
@@ -63,7 +63,7 @@ Next (each needs the owner's approval): 8 Documents in Google Drive, TS order, o
 
 Step 8 must also add, as in the design:
 - PDF upload (allotment order) with a document name in the "Allotment" part of the project form.
-- The stage "TS order uploaded" on the project page: number, date and PDF, admin only, after the hard copy. Until then no project can get past the hard copy (`Stage.needsOnlyADate`). Decide what happens to the PDF when this stage is taken back.
+- The stage "TS order uploaded" on the project page: number, date and PDF, admin only, after the hard copy. Until then no project can get past the hard copy (`Stage.needsOnlyADate`). Decide what happens to the PDF when the admin moves the project back and this stage is removed.
 - The "Documents" part of the project page.
 
 Work in small steps and show the plan before large changes.

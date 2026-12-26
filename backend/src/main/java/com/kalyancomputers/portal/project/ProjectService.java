@@ -1,6 +1,8 @@
 package com.kalyancomputers.portal.project;
 
+import static java.util.Comparator.comparing;
 import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toMap;
 
 import com.kalyancomputers.portal.common.audit.AuditEvent;
@@ -137,19 +139,26 @@ class ProjectService {
                 + request.doneOn() + ", reason: " + request.reason());
     }
 
-    void takeBackLastStage(Long id, TakeBackRequest request, CurrentUser admin) {
+    void moveBack(Long id, MoveBackRequest request, CurrentUser admin) {
         Project project = findForChange(id, admin);
-        ProjectStage stage = findSubmitted(id, request.stage());
-        if (request.stage().ordinal() != submitted(id).size() - 1) {
-            throw conflict("NOT_THE_LAST", "Only the last submitted stage can be taken back.");
+        Stage target = request.stage();
+        if (target != null) {
+            findSubmitted(id, target);
         }
-        stages.delete(stage);
-        String detail = request.stage() + " " + stage.getDoneOn();
-        if (request.stage() == Stage.DATE_ALLOTTED) {
-            detail += ", engineer " + project.getEngineerId() + " removed";
+        List<ProjectStage> removed = stages.findByProjectIdIn(List.of(id)).stream()
+                .filter(stage -> target == null || stage.getStage().compareTo(target) > 0)
+                .sorted(comparing(ProjectStage::getStage)).toList();
+        if (removed.isEmpty()) {
+            throw conflict("NOTHING_TO_MOVE_BACK", "The project is already at this stage. Reload the page.");
+        }
+        stages.deleteAll(removed);
+        String detail = "to " + (target == null ? ProjectStatus.PENDING : target) + ", removed "
+                + removed.stream().map(stage -> stage.getStage() + " " + stage.getDoneOn()).collect(joining(", "));
+        if (target == null) {
+            detail += ", engineer " + project.getEngineerId();
             project.assignEngineer(null);
         }
-        record(AuditEvent.STAGE_TAKEN_BACK, project, admin, detail + ", reason: " + request.reason());
+        record(AuditEvent.PROJECT_MOVED_BACK, project, admin, detail + ", reason: " + request.reason());
     }
 
     void setArchived(Long id, boolean archived, CurrentUser admin) {
