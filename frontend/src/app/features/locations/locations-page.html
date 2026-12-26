@@ -1,0 +1,43 @@
+<h1 class="page-title">Divisions &amp; Talukas</h1>
+<p class="page-subtitle">Used by the project form and government officer access</p>
+
+@if (error()) {
+  <p class="form-error" role="alert">{{ error() }}</p>
+}
+
+@if (loaded()) {
+  <div class="columns">
+    <app-area-list
+      title="Divisions"
+      subtitle="All divisions"
+      [areas]="divisions()"
+      [selectable]="true"
+      [selectedId]="division()?.id ?? null"
+      [add]="addDivision"
+      [rename]="renameDivision"
+      [remove]="removeDivision"
+      (picked)="pickDivision($event)"
+    />
+    <app-area-list
+      title="Sub divisions"
+      [subtitle]="division() ? 'Under ' + division()!.name : 'Add a division first'"
+      [areas]="division()?.subDivisions ?? []"
+      [selectable]="true"
+      [selectedId]="subDivision()?.id ?? null"
+      [enabled]="!!division()"
+      [add]="addSubDivision"
+      [rename]="renameSubDivision"
+      [remove]="removeSubDivision"
+      (picked)="pickSubDivision($event)"
+    />
+    <app-area-list
+      title="Talukas"
+      [subtitle]="subDivision() ? 'Under ' + subDivision()!.name : 'Add a sub division first'"
+      [areas]="subDivision()?.talukas ?? []"
+      [enabled]="!!subDivision()"
+      [add]="addTaluka"
+      [rename]="renameTaluka"
+      [remove]="removeTaluka"
+    />
+  </div>
+}

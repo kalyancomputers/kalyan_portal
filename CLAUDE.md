@@ -43,11 +43,16 @@ Private internal app for an agency handling Roads & Buildings work. Not an offic
 
 ## Layout
 - Backend package `com.kalyancomputers.portal`: `common/{config,security,exception,audit,logging,storage}`, `auth`, `user`, `location`, `project`, `document`, `sharing`, `boq`, `dashboard`
+- Places: division > sub division > taluka; each taluka belongs to one sub division. An entry in use cannot be deleted.
 - Frontend `src/app`: `core`, `layout`, `shared`, `features`
+- Screens are in English only, navy and orange theme (`src/styles.scss`). The owner's PDF design decides the look, the rules in this file decide what each role can do. New screens are children of `MainLayout` in `app.routes.ts`.
+- Error messages name the actual fault (`errorMessage` in `core/errors/api-error.ts`), except that a refused login never says whether the username or the password was wrong.
+- Login is by username only.
+- The access token stays in memory (`AuthService`), never in browser storage. Only one tab may refresh at a time (`navigator.locks`): using a refresh token twice ends the login.
 - DB user is `kc`, database `kalyan_portal`.
 
 ## Plan and status
-Done: project setup; step 1 (Flyway V1 `users`, `refresh_tokens`); step 2 (backend login, V2 `audit_log`, V3 login expiry, logging); step 3 (`--create-admin` and `--reset-admin-password` commands, run by the owner).
-Next (needs the owner's approval): step 4, login screen, cerulean theme. The frontend must send only one refresh request at a time across tabs: using a refresh token twice ends the login.
+Done: project setup; step 1 (Flyway V1 `users`, `refresh_tokens`); step 2 (backend login, V2 `audit_log`, V3 login expiry, logging); step 3 (`--create-admin` and `--reset-admin-password` commands, run by the owner); step 4 (login screen, change password, home placeholder, browser error reports); step 5 (navy look, side menu, Divisions & Talukas, V4 locations).
+Next (each needs the owner's approval): 6 Engineers & Staff and Government Officers; 7 Projects, progress, stage timelines; 8 Documents in Google Drive, TS order, officers' page; 9 Temporary links; 10 BOQ; 11 Dashboard and calendar. Before 7, ask about the stages "sent by courier" and "received", which are only in the design.
 
 Work in small steps and show the plan before large changes.

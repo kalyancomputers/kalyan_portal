@@ -1,0 +1,64 @@
+<main>
+  <section class="brand">
+    <div class="logo" aria-hidden="true">KC</div>
+    <h1>Kalyan Computers<br />R&amp;B Project Portal</h1>
+    <p>Project progress, TS orders and documents in one place.</p>
+  </section>
+
+  <section class="panel">
+    <form class="form card" [formGroup]="form" (ngSubmit)="logIn()">
+      <h2>Sign in</h2>
+
+      @if (passwordChanged && !error()) {
+        <p role="status">Your password was changed. Please sign in with the new one.</p>
+      }
+
+      <div class="field">
+        <label for="username">Username</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input
+            matInput
+            id="username"
+            formControlName="username"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+          />
+          <mat-error>Enter your username.</mat-error>
+        </mat-form-field>
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input
+            matInput
+            id="password"
+            formControlName="password"
+            autocomplete="current-password"
+            [type]="showPassword() ? 'text' : 'password'"
+          />
+          <button
+            matIconButton
+            matSuffix
+            type="button"
+            aria-label="Show password"
+            [attr.aria-pressed]="showPassword()"
+            (click)="showPassword.set(!showPassword())"
+          >
+            <mat-icon>{{ showPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+          </button>
+          <mat-error>Enter your password.</mat-error>
+        </mat-form-field>
+      </div>
+
+      @if (error()) {
+        <p class="form-error" role="alert">{{ error() }}</p>
+      }
+
+      <button class="submit" matButton="filled" type="submit" [disabled]="busy()">
+        {{ busy() ? 'Signing in...' : 'Sign in' }}
+      </button>
+    </form>
+  </section>
+</main>

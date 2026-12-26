@@ -1,0 +1,82 @@
+<section class="card">
+  <h2>{{ title() }}</h2>
+  <p class="subtitle">{{ subtitle() }}</p>
+
+  @if (enabled()) {
+    <form class="field row" (submit)="$event.preventDefault(); addArea()">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <input
+          matInput
+          placeholder="New name"
+          maxlength="100"
+          autocomplete="off"
+          [formControl]="newName"
+          [attr.aria-label]="'New name for ' + title()"
+        />
+      </mat-form-field>
+      <button matButton="filled" type="submit" [disabled]="busy()">Add</button>
+    </form>
+  }
+
+  @if (error()) {
+    <p class="form-error" role="alert">{{ error() }}</p>
+  }
+
+  <ul>
+    @for (area of areas(); track area.id) {
+      <li>
+        @if (editingId() === area.id) {
+          <form class="field row" (submit)="$event.preventDefault(); saveRename(area)">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input
+                matInput
+                maxlength="100"
+                autocomplete="off"
+                [formControl]="changedName"
+                [attr.aria-label]="'New name for ' + area.name"
+              />
+            </mat-form-field>
+            <button matButton="filled" type="submit" [disabled]="busy()">Save</button>
+            <button matButton="outlined" type="button" (click)="editingId.set(null)">Cancel</button>
+          </form>
+        } @else {
+          <div class="row">
+            @if (selectable()) {
+              <button
+                class="name"
+                type="button"
+                [class.selected]="selectedId() === area.id"
+                [attr.aria-pressed]="selectedId() === area.id"
+                (click)="picked.emit(area.id)"
+              >
+                {{ area.name }}
+              </button>
+            } @else {
+              <span class="name">{{ area.name }}</span>
+            }
+            <button
+              matButton="outlined"
+              [attr.aria-label]="'Rename ' + area.name"
+              (click)="startRename(area)"
+            >
+              Rename
+            </button>
+            <button
+              class="danger"
+              matButton="outlined"
+              [disabled]="busy()"
+              [attr.aria-label]="'Delete ' + area.name"
+              (click)="removeArea(area)"
+            >
+              Delete
+            </button>
+          </div>
+        }
+      </li>
+    } @empty {
+      @if (enabled()) {
+        <li class="empty">Nothing added yet.</li>
+      }
+    }
+  </ul>
+</section>

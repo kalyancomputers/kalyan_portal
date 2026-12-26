@@ -25,7 +25,8 @@ import org.springframework.security.web.SecurityFilterChain;
 class SecurityConfig {
 
     /** These work without an access token. */
-    private static final Set<String> PUBLIC = Set.of("/api/auth/login", "/api/auth/refresh", "/api/auth/logout");
+    private static final Set<String> PUBLIC = Set.of("/api/auth/login", "/api/auth/refresh", "/api/auth/logout",
+            "/api/client-errors");
 
     @Bean
     SecurityFilterChain api(HttpSecurity http, SecurityErrorHandler errors,

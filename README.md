@@ -51,7 +51,10 @@ They use only the database `kalyan_portal_test`, create it if missing, and delet
     npm install
     npm start
 
-Done when http://localhost:4200 shows the Angular page. Calls to `/api` are forwarded to port 8080.
+Done when http://localhost:4200 shows the login page and you can log in as `kc`. The backend must be running: calls to
+`/api` are forwarded to port 8080.
+
+Tests: `npm test -- --watch=false`
 
 ## Going live
 Hosting is not decided yet. It needs:

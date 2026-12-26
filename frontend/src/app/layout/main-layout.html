@@ -1,0 +1,57 @@
+<mat-sidenav-container>
+  <mat-sidenav
+    [mode]="narrow() ? 'over' : 'side'"
+    [opened]="menuOpen()"
+    (openedChange)="menuOpen.set($event)"
+  >
+    <div class="brand">
+      <span class="logo" aria-hidden="true">KC</span>
+      Kalyan Computers
+    </div>
+    <nav aria-label="Main menu">
+      @for (entry of menu(); track entry.path) {
+        <a
+          [routerLink]="entry.path"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="{ exact: entry.path === '/' }"
+          (click)="closeOnPhone()"
+          >{{ entry.label }}</a
+        >
+      }
+    </nav>
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <header>
+      <button
+        class="menu-button"
+        matButton="outlined"
+        aria-label="Menu"
+        [attr.aria-expanded]="menuOpen()"
+        (click)="menuOpen.set(!menuOpen())"
+      >
+        ☰
+      </button>
+      <span class="spacer"></span>
+      <button class="account" matButton [matMenuTriggerFor]="account">
+        <b>{{ user()?.fullName }}</b> · {{ roleName() }}
+      </button>
+      <button matButton="outlined" (click)="signOut()">Sign out</button>
+    </header>
+
+    <mat-menu #account="matMenu">
+      <a mat-menu-item routerLink="/change-password">
+        <mat-icon>key</mat-icon>
+        <span>Change password</span>
+      </a>
+    </mat-menu>
+
+    <main>
+      @if (error()) {
+        <p class="form-error" role="alert">{{ error() }}</p>
+      }
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>
