@@ -19,6 +19,9 @@ Private internal app for an agency handling Roads & Buildings work. Not an offic
 - JWT access token (15 min, kept in memory) plus rotating HttpOnly refresh cookie. Passwords hashed with BCrypt. A login ends after 1 day without use and after 7 days at most. Passwords have at least 10 characters.
 - Project stages: date allotted, survey, soft copy submitted, hard copy submitted. A submitted step cannot be edited or reverted by the user.
 - TS order can be uploaded by admin only after the hard copy is submitted.
+- An officer always has at least one area (division, sub division or taluka), when added and when edited. An area covers everything under it. Step 8 must filter every officer request on the server by these areas (`PersonService.findAreas`).
+- Engineers and officers get a temporary password made by the server. It is shown to the admin once, never logged, and must be changed at the first login. Setting someone inactive or resetting their password ends their logins.
+- Someone who has ever tried to sign in cannot be deleted, only set inactive.
 - Audit log for important operations. Validate all input. Use DTOs, not entities, in the API.
 - `AdminAccountService` (first admin, password reset) is for the command line only. Never make it reachable through the API.
 - BOQ screen is admin only. Project data entry is done separately.
@@ -52,7 +55,7 @@ Private internal app for an agency handling Roads & Buildings work. Not an offic
 - DB user is `kc`, database `kalyan_portal`.
 
 ## Plan and status
-Done: project setup; step 1 (Flyway V1 `users`, `refresh_tokens`); step 2 (backend login, V2 `audit_log`, V3 login expiry, logging); step 3 (`--create-admin` and `--reset-admin-password` commands, run by the owner); step 4 (login screen, change password, home placeholder, browser error reports); step 5 (navy look, side menu, Divisions & Talukas, V4 locations).
-Next (each needs the owner's approval): 6 Engineers & Staff and Government Officers; 7 Projects, progress, stage timelines; 8 Documents in Google Drive, TS order, officers' page; 9 Temporary links; 10 BOQ; 11 Dashboard and calendar. Before 7, ask about the stages "sent by courier" and "received", which are only in the design.
+Done: project setup; step 1 (Flyway V1 `users`, `refresh_tokens`); step 2 (backend login, V2 `audit_log`, V3 login expiry, logging); step 3 (`--create-admin` and `--reset-admin-password` commands, run by the owner); step 4 (login screen, change password, home placeholder, browser error reports); step 5 (navy look, side menu, Divisions & Talukas, V4 locations); step 6 (Engineers & Staff, Government Officers with areas, temporary passwords, V5).
+Next (each needs the owner's approval): 7 Projects, progress, stage timelines; 8 Documents in Google Drive, TS order, officers' page; 9 Temporary links; 10 BOQ; 11 Dashboard and calendar. Before 7, ask about the stages "sent by courier" and "received", which are only in the design.
 
 Work in small steps and show the plan before large changes.

@@ -27,6 +27,14 @@ class LoginThrottle {
         }
     };
 
+    static String loginKey(Long userId) {
+        return "login:" + userId;
+    }
+
+    static String passwordChangeKey(Long userId) {
+        return "password:" + userId;
+    }
+
     LoginThrottle(Clock clock) {
         this.clock = clock;
     }

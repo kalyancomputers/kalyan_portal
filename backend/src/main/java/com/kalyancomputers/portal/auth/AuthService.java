@@ -55,7 +55,7 @@ class AuthService {
     Session login(LoginRequest request) {
         Optional<User> found = users.findByUsernameForUpdate(request.username());
         // By ID when possible: MySQL treats "kc", "KC" and accented variants as the same username
-        String key = found.map(user -> "login:" + user.getId())
+        String key = found.map(user -> LoginThrottle.loginKey(user.getId()))
                 .orElseGet(() -> "login:?" + request.username().toLowerCase(Locale.ROOT));
         Long userId = found.map(User::getId).orElse(null);
         if (!throttle.tryAttempt(key)) {
@@ -117,7 +117,7 @@ class AuthService {
 
     void changePassword(CurrentUser currentUser, ChangePasswordRequest request) {
         User user = users.findByIdForUpdate(currentUser.id()).orElseThrow();
-        String key = "password:" + user.getId();
+        String key = LoginThrottle.passwordChangeKey(user.getId());
         if (!throttle.tryAttempt(key)) {
             securityLog.warn("PASSWORD_CHANGE_BLOCKED userId={} ip={}", user.getId(), LogContext.ip());
             throw tooManyAttempts();

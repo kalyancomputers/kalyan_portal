@@ -20,6 +20,7 @@ public class User {
     private String username;
     private String passwordHash;
     private String fullName;
+    private String designation;
     private String email;
     private String phone;
     @Enumerated(EnumType.STRING)
@@ -45,6 +46,22 @@ public class User {
         this.mustChangePassword = false;
     }
 
+    /** The next login only allows choosing a new password. */
+    void requirePasswordChange() {
+        this.mustChangePassword = true;
+    }
+
+    void changeDetails(String newFullName, String newDesignation, String newEmail, String newPhone) {
+        this.fullName = newFullName;
+        this.designation = newDesignation;
+        this.email = newEmail;
+        this.phone = newPhone;
+    }
+
+    void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
+
     public Long getId() {
         return id;
     }
@@ -59,6 +76,18 @@ public class User {
 
     public String getFullName() {
         return fullName;
+    }
+
+    String getDesignation() {
+        return designation;
+    }
+
+    String getEmail() {
+        return email;
+    }
+
+    String getPhone() {
+        return phone;
     }
 
     public Role getRole() {

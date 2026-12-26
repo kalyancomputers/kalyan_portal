@@ -81,6 +81,7 @@ abstract class IntegrationTest {
         assertThat(jdbc.queryForObject("select database()", String.class)).isEqualTo(TestDatabaseGuard.TEST_DATABASE);
         jdbc.update("delete from audit_log");
         jdbc.update("delete from refresh_tokens");
+        jdbc.update("delete from officer_areas");
         jdbc.update("delete from users");
         username = "u" + UUID.randomUUID().toString().substring(0, 8);
         jdbc.update("insert into users (username, password_hash, full_name, role) values (?, ?, 'Test User', 'ADMIN')",
@@ -117,7 +118,7 @@ abstract class IntegrationTest {
                 Map.of("currentPassword", PASSWORD, "newPassword", NEW_PASSWORD)), login));
     }
 
-    MockHttpServletRequestBuilder body(MockHttpServletRequestBuilder request, Map<String, String> body) {
+    MockHttpServletRequestBuilder body(MockHttpServletRequestBuilder request, Map<String, ?> body) {
         return request.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
     }
 
