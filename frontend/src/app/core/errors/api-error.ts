@@ -1,11 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { PopupBlocked } from './popup-blocked';
 
 /** Says what went wrong with a failed API call. The server's own messages are written for users. */
 export function errorMessage(error: unknown): string {
-  if (error instanceof PopupBlocked) {
-    return error.message;
-  }
   if (!(error instanceof HttpErrorResponse)) {
     return 'Something went wrong on this page. Reload it and try again.';
   }

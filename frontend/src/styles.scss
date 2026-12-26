@@ -368,6 +368,13 @@ html .mat-mdc-select-panel.mat-mdc-select-panel {
   }
 }
 
+// A PDF is for viewing only
+@media print {
+  body:has(app-pdf-viewer) {
+    display: none;
+  }
+}
+
 // Success and error messages, below the top bar
 .portal-toast.mat-mdc-snack-bar-container {
   margin-top: 4.5rem;

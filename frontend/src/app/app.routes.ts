@@ -58,6 +58,13 @@ export const routes: Routes = [
           import('./features/projects/project-form-page').then((m) => m.ProjectFormPage),
       },
       {
+        path: 'projects/:id/documents/:documentId',
+        title: 'Document - Kalyan Computers Portal',
+        canActivate: [projectsGuard],
+        loadComponent: () =>
+          import('./features/documents/document-page').then((m) => m.DocumentPage),
+      },
+      {
         path: 'stage-timelines',
         title: 'Stage timelines - Kalyan Computers Portal',
         canActivate: [adminGuard],

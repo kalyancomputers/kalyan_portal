@@ -1,7 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { PopupBlocked } from '../../core/errors/popup-blocked';
 
 export interface ProjectDocument {
   id: number;
@@ -42,26 +41,13 @@ export class Documents {
     await this.#upload(`/api/projects/${projectId}/ts-order`, { number, date, file });
   }
 
-  /** Opens the PDF in a new tab. Call it directly from a click, or the browser blocks the tab. */
-  async open(document: ProjectDocument): Promise<void> {
-    const tab = window.open('', '_blank');
-    if (!tab) {
-      throw new PopupBlocked();
-    }
-    tab.opener = null;
-    tab.document.title = document.fileName;
-    tab.document.body.textContent = 'Loading the PDF...';
+  async readPdf(id: number): Promise<Uint8Array> {
     try {
       const pdf = await firstValueFrom(
-        this.#http.get(`/api/documents/${document.id}/pdf`, { responseType: 'blob' }),
+        this.#http.get(`/api/documents/${id}/pdf`, { responseType: 'blob' }),
       );
-      // The type is set here, so that the browser never treats the content as a web page.
-      // The address stays valid until this page is reloaded: the tab needs it for "Save".
-      tab.location.replace(
-        URL.createObjectURL(new File([pdf], document.fileName, { type: 'application/pdf' })),
-      );
+      return new Uint8Array(await pdf.arrayBuffer());
     } catch (error) {
-      tab.close();
       throw await withReadableBody(error);
     }
   }

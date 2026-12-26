@@ -24,6 +24,7 @@ Private internal app for an agency handling Roads & Buildings work. Not an offic
 - The allotment PDF is optional and can be exchanged. It needs an allotted project.
 - PDFs are never deleted. An exchanged PDF, or one whose stage is removed by moving back, is marked as replaced and visible to the admin only. A project with documents cannot be deleted, only archived.
 - Uploads: at most 25 MB, and the content must be a PDF (`PdfCheck`). Engineers view current PDFs of their own projects only and never upload.
+- PDFs are shown inside the portal, in the same tab, with `<app-pdf-viewer>` (`shared/pdf-viewer.ts`, PDF.js), for viewing only: no download, print or right click, for every role. This only hinders copying; access is checked by the server.
 - An officer always has at least one area (division, sub division or taluka), when added and when edited. An area covers everything under it. Step 8 must filter every officer request on the server by these areas (`PersonService.findAreas`).
 - Engineers and officers get a temporary password made by the server. It is shown to the admin once, never logged, and must be changed at the first login. Setting someone inactive or resetting their password ends their logins.
 - Someone who has ever tried to sign in cannot be deleted, only set inactive.

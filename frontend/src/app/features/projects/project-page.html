@@ -144,13 +144,13 @@
                   {{ document.fileName }} · {{ document.uploadedAt | date: 'dd MMM yyyy' }}
                 </div>
               </div>
-              <button
+              <a
                 matButton="outlined"
                 [attr.aria-label]="'View ' + document.name + ' ' + (document.orderNumber ?? '')"
-                (click)="view(document)"
+                [routerLink]="['/projects', project.id, 'documents', document.id]"
               >
                 View
-              </button>
+              </a>
             </li>
           } @empty {
             @if (!documentsError()) {

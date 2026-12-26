@@ -128,15 +128,6 @@ export class ProjectPage {
     );
   }
 
-  protected async view(document: ProjectDocument): Promise<void> {
-    this.#toast.clear();
-    try {
-      await this.#documents.open(document);
-    } catch (error) {
-      this.#toast.error(error);
-    }
-  }
-
   protected correctionStageChanged(): void {
     const { stage } = this.correction.getRawValue();
     this.correctionError.set('');
