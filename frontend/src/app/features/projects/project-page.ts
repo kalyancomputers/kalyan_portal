@@ -12,8 +12,10 @@ import { AuthService } from '../../core/auth/auth.service';
 import { errorMessage } from '../../core/errors/api-error';
 import { Confirm } from '../../shared/confirm-dialog';
 import { DateField } from '../../shared/date-field';
+import { PdfField } from '../../shared/pdf-field';
 import { todayInIndia } from '../../shared/portal-date-adapter';
 import { Toast } from '../../shared/toast';
+import { Documents, ProjectDocument } from '../documents/documents';
 import { Project, STAGE_NAMES, STATUS_NAMES, Stage } from './project.models';
 
 /** Progress and timeline of one project. The admin can also correct submitted stages here. */
@@ -26,6 +28,7 @@ import { Project, STAGE_NAMES, STATUS_NAMES, Stage } from './project.models';
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    PdfField,
     ReactiveFormsModule,
     RouterLink,
   ],
@@ -36,7 +39,9 @@ export class ProjectPage {
   readonly #http = inject(HttpClient);
   readonly #confirm = inject(Confirm);
   readonly #toast = inject(Toast);
-  readonly #url = `/api/projects/${inject(ActivatedRoute).snapshot.paramMap.get('id')}`;
+  readonly #documents = inject(Documents);
+  readonly #id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
+  readonly #url = `/api/projects/${this.#id}`;
 
   protected readonly admin = inject(AuthService).user()?.role === 'ADMIN';
   protected readonly stageNames = STAGE_NAMES;
@@ -44,6 +49,13 @@ export class ProjectPage {
   protected readonly today = todayInIndia();
 
   protected readonly project = signal<Project | undefined>(undefined);
+  protected readonly documents = signal<ProjectDocument[]>([]);
+  protected readonly documentsError = signal('');
+  protected readonly tsPdf = signal<File | null>(null);
+  readonly #tsOrderTried = signal(false);
+  protected readonly tsPdfMissing = computed(() =>
+    this.#tsOrderTried() && !this.tsPdf() ? 'Choose the PDF of the TS order.' : '',
+  );
   protected readonly busy = signal(false);
   protected readonly loadError = signal('');
   protected readonly correctionError = signal('');
@@ -66,6 +78,10 @@ export class ProjectPage {
   });
 
   protected readonly doneOn = inject(NonNullableFormBuilder).control('', Validators.required);
+  protected readonly tsOrder = inject(NonNullableFormBuilder).group({
+    number: ['', [Validators.required, Validators.maxLength(100), Validators.pattern(/\S/)]],
+    date: ['', Validators.required],
+  });
   protected readonly correction = inject(NonNullableFormBuilder).group({
     stage: '' as Stage | '',
     doneOn: '',
@@ -91,11 +107,34 @@ export class ProjectPage {
       this.doneOn.markAsTouched();
       return Promise.resolve();
     }
-    return this.#send(
+    return this.#post(
       `${this.#url}/stages`,
       { stage, doneOn: this.doneOn.value },
       `"${STAGE_NAMES[stage]}" submitted.`,
     );
+  }
+
+  protected submitTsOrder(): Promise<void> {
+    const pdf = this.tsPdf();
+    this.#tsOrderTried.set(true);
+    if (this.tsOrder.invalid || !pdf) {
+      this.tsOrder.markAllAsTouched();
+      return Promise.resolve();
+    }
+    const { number, date } = this.tsOrder.getRawValue();
+    return this.#run(
+      () => this.#documents.submitTsOrder(this.#id, number, date, pdf),
+      'TS order uploaded.',
+    );
+  }
+
+  protected async view(document: ProjectDocument): Promise<void> {
+    this.#toast.clear();
+    try {
+      await this.#documents.open(document);
+    } catch (error) {
+      this.#toast.error(error);
+    }
   }
 
   protected correctionStageChanged(): void {
@@ -116,7 +155,7 @@ export class ProjectPage {
       this.correctionError.set('Enter the correct date and the reason.');
       return Promise.resolve();
     }
-    return this.#send(
+    return this.#post(
       `${this.#url}/correct-date`,
       { stage, doneOn, reason },
       `Date of "${STAGE_NAMES[stage]}" corrected.`,
@@ -128,7 +167,7 @@ export class ProjectPage {
     return this.#moveBack(
       stage,
       `Move back to "${STAGE_NAMES[stage]}"?`,
-      `${removed.join(', ')} will be removed and must be submitted again.`,
+      `${removed.join(', ')} will be removed and must be submitted again.${this.#replacedText(['TS_ORDER'])}`,
       `Moved back to "${STAGE_NAMES[stage]}".`,
     );
   }
@@ -137,9 +176,19 @@ export class ProjectPage {
     return this.#moveBack(
       null,
       'Make this project pending again?',
-      'The allotment date and the engineer will be removed.',
+      `The allotment date and the engineer will be removed.${this.#replacedText(['ALLOTMENT_ORDER'])}`,
       'The project is pending again.',
     );
+  }
+
+  /** Names the current PDFs of these kinds, because moving back marks them as replaced. */
+  #replacedText(kinds: ProjectDocument['kind'][]): string {
+    const names = this.documents()
+      .filter((document) => !document.replacedAt && kinds.includes(document.kind))
+      .map((document) => `${document.name} ${document.orderNumber ?? ''}`.trim());
+    return names.length > 0
+      ? ` The PDF "${names.join('", "')}" will be marked as replaced. Only the admin can still see it.`
+      : '';
   }
 
   async #moveBack(
@@ -154,11 +203,15 @@ export class ProjectPage {
       return;
     }
     if (await this.#confirm.ask({ title, text, action: 'Move back' })) {
-      await this.#send(`${this.#url}/move-back`, { stage, reason }, success);
+      await this.#post(`${this.#url}/move-back`, { stage, reason }, success);
     }
   }
 
-  async #send(url: string, body: object, success: string): Promise<void> {
+  #post(url: string, body: object, success: string): Promise<void> {
+    return this.#run(() => firstValueFrom(this.#http.post(url, body)), success);
+  }
+
+  async #run(action: () => Promise<unknown>, success: string): Promise<void> {
     if (this.busy()) {
       return;
     }
@@ -166,8 +219,11 @@ export class ProjectPage {
     this.correctionError.set('');
     this.#toast.clear();
     try {
-      await firstValueFrom(this.#http.post(url, body));
+      await action();
       this.doneOn.reset();
+      this.tsOrder.reset();
+      this.tsPdf.set(null);
+      this.#tsOrderTried.set(false);
       this.correction.reset();
       this.#toast.success(success);
       await this.#load();
@@ -184,6 +240,13 @@ export class ProjectPage {
       this.project.set(await firstValueFrom(this.#http.get<Project>(this.#url)));
     } catch (error) {
       this.loadError.set(errorMessage(error));
+      return;
+    }
+    this.documentsError.set('');
+    try {
+      this.documents.set(await this.#documents.findByProject(this.#id));
+    } catch (error) {
+      this.documentsError.set(errorMessage(error));
     }
   }
 }

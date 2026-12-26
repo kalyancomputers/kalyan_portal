@@ -1,7 +1,7 @@
 package com.kalyancomputers.portal.project;
 
 /** In the order in which a project goes through them. */
-enum Stage {
+public enum Stage {
     DATE_ALLOTTED("Date allotted", false),
     SURVEY("Survey", true),
     SOFT_COPY("Soft copy submitted", true),

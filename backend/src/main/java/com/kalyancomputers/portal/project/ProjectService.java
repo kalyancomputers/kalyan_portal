@@ -4,6 +4,7 @@ import static java.util.Comparator.comparing;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toMap;
+import static java.util.stream.Collectors.toSet;
 
 import com.kalyancomputers.portal.common.audit.AuditEvent;
 import com.kalyancomputers.portal.common.audit.AuditService;
@@ -21,17 +22,20 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** An engineer only ever reaches their own projects here. Everything else is not found for them. */
 @Service
 @Transactional
-class ProjectService {
+public class ProjectService {
 
     private static final Logger log = LoggerFactory.getLogger(ProjectService.class);
     /** Decides which day "today" is. The server and the database run on UTC. */
@@ -41,16 +45,18 @@ class ProjectService {
     private final ProjectRepository projects;
     private final ProjectStageRepository stages;
     private final StageTimelineRepository timelines;
+    private final ProjectDocuments documents;
     private final UserRepository users;
     private final AreaService areas;
     private final AuditService audit;
     private final Clock clock;
 
     ProjectService(ProjectRepository projects, ProjectStageRepository stages, StageTimelineRepository timelines,
-            UserRepository users, AreaService areas, AuditService audit, Clock clock) {
+            ProjectDocuments documents, UserRepository users, AreaService areas, AuditService audit, Clock clock) {
         this.projects = projects;
         this.stages = stages;
         this.timelines = timelines;
+        this.documents = documents;
         this.users = users;
         this.areas = areas;
         this.audit = audit;
@@ -119,14 +125,35 @@ class ProjectService {
         if (!stage.needsOnlyADate()) {
             throw badRequest("MORE_NEEDED", "\"" + stage.label() + "\" cannot be submitted with a date alone.");
         }
-        Map<Stage, LocalDate> done = submitted(id);
-        if (done.containsKey(stage)) {
-            throw conflict("ALREADY_SUBMITTED", "\"" + stage.label() + "\" is already submitted. Reload the page.");
+        submit(project, stage, request.doneOn(), findDoneBefore(stage, id), user);
+    }
+
+    /** Empty when it does not exist or this user may not see it. */
+    @Transactional(readOnly = true)
+    public Optional<ProjectRef> findVisible(Long id, CurrentUser user) {
+        return projects.findById(id).filter(project -> maySee(project, user)).map(ProjectRef::of);
+    }
+
+    public ProjectRef checkAllotted(Long id, CurrentUser admin) {
+        Project project = findForChange(id, admin);
+        if (submitted(id).isEmpty()) {
+            throw conflict("NOT_ALLOTTED", "Enter the date allotted and the engineer before adding the allotment PDF.");
         }
-        if (stage.ordinal() != done.size()) {
-            throw conflict("WRONG_ORDER", "\"" + Stage.values()[done.size()].label() + "\" must be submitted first.");
-        }
-        submit(project, stage, request.doneOn(), done, user);
+        return ProjectRef.of(project);
+    }
+
+    /** Whether the TS order could be submitted now. */
+    public ProjectRef checkTsOrder(Long id, LocalDate orderDate, CurrentUser admin) {
+        Project project = findForChange(id, admin);
+        checkDate(Stage.TS_ORDER, orderDate, findDoneBefore(Stage.TS_ORDER, id));
+        return ProjectRef.of(project);
+    }
+
+    /** The caller saves the PDF in the same transaction. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void submitTsOrder(Long id, LocalDate orderDate, CurrentUser admin) {
+        Project project = findForChange(id, admin);
+        submit(project, Stage.TS_ORDER, orderDate, findDoneBefore(Stage.TS_ORDER, id), admin);
     }
 
     void correctDate(Long id, CorrectDateRequest request, CurrentUser admin) {
@@ -152,6 +179,8 @@ class ProjectService {
             throw conflict("NOTHING_TO_MOVE_BACK", "The project is already at this stage. Reload the page.");
         }
         stages.deleteAll(removed);
+        documents.markReplaced(ProjectRef.of(project), removed.stream().map(ProjectStage::getStage).collect(toSet()),
+                admin);
         String detail = "to " + (target == null ? ProjectStatus.PENDING : target) + ", removed "
                 + removed.stream().map(stage -> stage.getStage() + " " + stage.getDoneOn()).collect(joining(", "));
         if (target == null) {
@@ -166,7 +195,7 @@ class ProjectService {
         if (project.isArchived() == archived) {
             return;
         }
-        if (submitted(id).isEmpty()) {
+        if (archived && submitted(id).isEmpty() && !documents.exist(id)) {
             throw conflict("STILL_PENDING", "A pending project can be deleted, so it is not archived.");
         }
         project.setArchived(archived);
@@ -178,6 +207,10 @@ class ProjectService {
         if (!submitted(id).isEmpty()) {
             throw conflict("ALREADY_ALLOTTED",
                     project.getCode() + " is already allotted and cannot be deleted. Archive it instead.");
+        }
+        if (documents.exist(id)) {
+            throw conflict("HAS_DOCUMENTS",
+                    project.getCode() + " has documents and cannot be deleted. Archive it instead.");
         }
         projects.delete(project);
         record(AuditEvent.PROJECT_DELETED, project, admin, project.getName());
@@ -210,12 +243,13 @@ class ProjectService {
         Map<Long, String> engineers = users.findByRoleOrderByFullName(Role.ENGINEER).stream()
                 .collect(toMap(User::getId, User::getFullName));
         Map<Stage, Integer> expectedDays = expectedDays();
+        Set<Long> withDocuments = documents.findProjectsWithDocuments();
         LocalDate today = today();
         return found.stream()
                 .map(project -> ProjectResponse.of(project, talukas.get(project.getTalukaId()),
                         project.getEngineerId() == null ? null : engineers.get(project.getEngineerId()),
                         datesOf(stagesByProject.getOrDefault(project.getId(), List.of())),
-                        expectedDays, today, isAdmin(user)))
+                        expectedDays, today, isAdmin(user), withDocuments.contains(project.getId())))
                 .toList();
     }
 
@@ -244,6 +278,18 @@ class ProjectService {
         stages.save(new ProjectStage(project.getId(), stage, doneOn, user.id(), clock.instant()));
         record(AuditEvent.STAGE_SUBMITTED, project, user, stage + " " + doneOn
                 + (stage == Stage.DATE_ALLOTTED ? ", engineer " + project.getEngineerId() : ""));
+    }
+
+    /** Refuses the stage when it is already submitted or not the next one. */
+    private Map<Stage, LocalDate> findDoneBefore(Stage stage, Long projectId) {
+        Map<Stage, LocalDate> done = submitted(projectId);
+        if (done.containsKey(stage)) {
+            throw conflict("ALREADY_SUBMITTED", "\"" + stage.label() + "\" is already submitted. Reload the page.");
+        }
+        if (stage.ordinal() != done.size()) {
+            throw conflict("WRONG_ORDER", "\"" + Stage.values()[done.size()].label() + "\" must be submitted first.");
+        }
+        return done;
     }
 
     private void checkDate(Stage stage, LocalDate date, Map<Stage, LocalDate> done) {

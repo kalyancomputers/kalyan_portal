@@ -21,9 +21,19 @@ spring:
       ddl-auto: validate
     properties:
       hibernate.jdbc.time_zone: UTC
+  servlet:
+    multipart:
+      # The PDF, and a little more for the other fields of the form
+      max-file-size: 25MB
+      max-request-size: 26MB
   mvc:
     # Exception messages can contain submitted values
     log-resolved-exception: false
+
+server:
+  tomcat:
+    # Read a file that is too large to its end, so that the browser gets the error message
+    max-swallow-size: 200MB
 
 portal:
   log-dir: ${LOG_DIR:logs}
@@ -37,3 +47,10 @@ portal:
     refresh-max-ttl: 7d
     # Browsers accept Secure cookies on http://localhost
     cookie-secure: ${COOKIE_SECURE:true}
+  google-drive:
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    # Made with --connect-google-drive
+    refresh-token: ${GOOGLE_REFRESH_TOKEN:}
+    api-url: https://www.googleapis.com
+    token-url: https://oauth2.googleapis.com/token

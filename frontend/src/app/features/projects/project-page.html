@@ -94,15 +94,71 @@
             <p>Enter the date allotted and choose the engineer.</p>
             <a matButton="filled" [routerLink]="['/projects', project.id, 'edit']">Allot project</a>
           } @else if (project.nextStage === 'TS_ORDER' && admin) {
-            <p>
-              The TS order is uploaded with its PDF. This will be possible once the documents part
-              of the portal is ready.
-            </p>
+            <form
+              class="ts-order"
+              [formGroup]="tsOrder"
+              (submit)="$event.preventDefault(); submitTsOrder()"
+            >
+              <div class="field">
+                <label for="orderNumber">TS order number *</label>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <input matInput id="orderNumber" formControlName="number" autocomplete="off" />
+                  <mat-error>Enter the TS order number, at most 100 characters.</mat-error>
+                </mat-form-field>
+              </div>
+              <div class="field">
+                <label for="orderDate">TS order date *</label>
+                <app-date-field
+                  inputId="orderDate"
+                  formControlName="date"
+                  [min]="done().at(-1)?.doneOn ?? ''"
+                  [max]="today"
+                />
+              </div>
+              <app-pdf-field label="TS order PDF *" [missing]="tsPdfMissing()" [(file)]="tsPdf" />
+              <button matButton="filled" type="submit" [disabled]="busy()">
+                {{ busy() ? 'Uploading...' : 'Submit' }}
+              </button>
+            </form>
+            <p class="warning">Once submitted, the engineer sees the TS order.</p>
           } @else {
             <p>The admin submits this stage. There is nothing for you to do now.</p>
           }
         </section>
       }
+
+      <section class="card">
+        <h2>Documents</h2>
+        @if (documentsError()) {
+          <p class="form-error" role="alert">{{ documentsError() }}</p>
+        }
+        <ul class="documents">
+          @for (document of documents(); track document.id) {
+            <li [class.replaced]="document.replacedAt">
+              <div>
+                <b>{{ document.name }} {{ document.orderNumber }}</b>
+                @if (document.replacedAt) {
+                  <span class="chip">Replaced</span>
+                }
+                <div class="muted">
+                  {{ document.fileName }} · {{ document.uploadedAt | date: 'dd MMM yyyy' }}
+                </div>
+              </div>
+              <button
+                matButton="outlined"
+                [attr.aria-label]="'View ' + document.name + ' ' + (document.orderNumber ?? '')"
+                (click)="view(document)"
+              >
+                View
+              </button>
+            </li>
+          } @empty {
+            @if (!documentsError()) {
+              <li class="muted">No documents yet.</li>
+            }
+          }
+        </ul>
+      </section>
 
       @if (admin && done().length > 0 && !project.archived) {
         <section class="card">

@@ -69,8 +69,8 @@ export class Toast {
   }
 
   /** Stays until it is closed, so that nobody misses it. */
-  error(error: unknown): void {
-    this.#show({ kind: 'error', text: errorMessage(error) }, 0);
+  error(error: unknown, before = ''): void {
+    this.#show({ kind: 'error', text: before + errorMessage(error) }, 0);
   }
 
   clear(): void {

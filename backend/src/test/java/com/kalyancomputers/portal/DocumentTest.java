@@ -1,0 +1,187 @@
+package com.kalyancomputers.portal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+
+class DocumentTest extends ProjectTestBase {
+
+    private static final byte[] PDF = "%PDF-1.7 first %%EOF".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] OTHER_PDF = "%PDF-1.7 second %%EOF\n".getBytes(StandardCharsets.US_ASCII);
+
+    @Test
+    void engineerViewsOnlyPdfsOfOwnProjectsAndNeverUploads() throws Exception {
+        String own = create("Own road", engineerId);
+        String foreign = create("Foreign road", otherEngineerId);
+        assertThat(upload(own, admin, PDF)).isEqualTo(204);
+        assertThat(upload(foreign, admin, PDF)).isEqualTo(204);
+        addUser("officer1", "OFFICER");
+        Login officer = loginFrom(login("officer1", PASSWORD));
+
+        MockHttpServletResponse viewed = send(authorized(get(pdfOf(own)), engineer));
+        assertThat(viewed.getContentAsByteArray()).isEqualTo(PDF);
+        assertThat(viewed.getContentType()).isEqualTo("application/pdf");
+        assertThat(read(own + "/documents", engineer)).contains("Allotment letter").doesNotContain("drive-");
+        assertThat(status(get(foreign + "/documents"), engineer)).isEqualTo(404);
+        assertThat(status(get(pdfOf(foreign)), engineer)).isEqualTo(404);
+        assertThat(upload(own, engineer, PDF)).isEqualTo(403);
+        assertThat(tsOrder(own, engineer, "TS/1", TODAY, PDF).getStatus()).isEqualTo(403);
+        assertThat(status(get(own + "/documents"), officer)).isEqualTo(403);
+        assertThat(status(get(pdfOf(own)), officer)).isEqualTo(403);
+        assertThat(status(get(pdfOf(own)), new Login("", null))).isEqualTo(401);
+
+        // Archived, so gone for the engineer
+        assertThat(status(body(put(own + "/archived"), Map.of("archived", true)), admin)).isEqualTo(204);
+        assertThat(status(get(pdfOf(own)), engineer)).isEqualTo(404);
+        assertThat(status(get(pdfOf(own)), admin)).isEqualTo(200);
+        assertThat(upload(own, admin, PDF)).isEqualTo(409);
+    }
+
+    @Test
+    void onlyRealPdfsUpTo25MbAreAccepted() throws Exception {
+        String url = create("Road", engineerId);
+        byte[] tooLarge = Arrays.copyOf(PDF, 25 * 1024 * 1024 + 1);
+
+        assertThat(upload(url, admin, "<html>not a pdf</html>".getBytes(StandardCharsets.US_ASCII))).isEqualTo(400);
+        assertThat(upload(url, admin, "%PDF-1.7 cut off".getBytes(StandardCharsets.US_ASCII))).isEqualTo(400);
+        assertThat(upload(url, admin, new byte[0])).isEqualTo(400);
+        assertThat(upload(url, admin, tooLarge)).isEqualTo(413);
+        assertThat(upload(create("Not allotted", null), admin, PDF)).isEqualTo(409);
+        assertThat(drive.files).isEmpty();
+    }
+
+    @Test
+    void tsOrderNeedsNumberDateAndPdfAfterTheHardCopy() throws Exception {
+        String url = create("Road", engineerId);
+        assertThat(tsOrder(url, admin, "TS/1", TODAY, PDF).getStatus()).isEqualTo(409);
+        submitUntilHardCopy(url);
+
+        assertThat(tsOrder(url, admin, " ", TODAY, PDF).getContentAsString()).contains("Enter the TS order number.");
+        assertThat(tsOrder(url, admin, "TS/1", null, PDF).getContentAsString()).contains("Enter the TS order date.");
+        assertThat(tsOrder(url, admin, "TS/1", TODAY, null).getContentAsString()).contains("Choose the PDF");
+        assertThat(tsOrder(url, admin, "TS/1", TODAY.plusDays(1), PDF).getStatus()).isEqualTo(400);
+        assertThat(tsOrder(url, admin, "TS/1", START, PDF).getStatus()).isEqualTo(400);
+        assertThat(drive.files).isEmpty();
+
+        assertThat(tsOrder(url, admin, "TS/1", TODAY, PDF).getStatus()).isEqualTo(204);
+        assertThat(read(url, engineer)).contains("\"status\":\"TS_UPLOADED\"");
+        assertThat(read(url + "/documents", engineer)).contains("\"orderNumber\":\"TS/1\"");
+        assertThat(tsOrder(url, admin, "TS/1", TODAY, PDF).getStatus()).isEqualTo(409);
+        assertThat(submit(url, admin, "COURIER", TODAY)).isEqualTo(204);
+    }
+
+    @Test
+    void replacedPdfsAreKeptForTheAdminOnly() throws Exception {
+        String url = create("Road", engineerId);
+        upload(url, admin, PDF);
+        String first = pdfOf(url);
+        upload(url, admin, OTHER_PDF);
+        String second = pdfOf(url);
+        submitUntilHardCopy(url);
+        tsOrder(url, admin, "TS/1", TODAY, PDF);
+        String tsOrder = pdfOf(url);
+
+        assertThat(send(authorized(get(first), admin)).getContentAsByteArray()).isEqualTo(PDF);
+        assertThat(status(get(first), engineer)).isEqualTo(404);
+        assertThat(status(get(second), engineer)).isEqualTo(200);
+
+        moveBack(url, Map.of("stage", "HARD_COPY", "reason", "wrong order"));
+        assertThat(status(get(tsOrder), engineer)).isEqualTo(404);
+        assertThat(status(get(tsOrder), admin)).isEqualTo(200);
+        assertThat(status(get(second), engineer)).isEqualTo(200);
+        assertThat(read(url + "/documents", engineer)).doesNotContain("TS_ORDER");
+        assertThat(read(url + "/documents", admin)).contains("TS_ORDER");
+
+        moveBack(url, Map.of("reason", "not allotted yet"));
+        assertThat(drive.files).hasSize(3);
+        assertThat(jdbc.queryForObject("select count(*) from documents where replaced_at is null", Long.class)).isZero();
+        assertThat(auditEvents()).filteredOn("DOCUMENT_REPLACED"::equals).hasSize(3);
+
+        // Its documents are kept, so it can only be archived
+        assertThat(read(url, admin)).contains("\"canDelete\":false");
+        assertThat(status(delete(url), admin)).isEqualTo(409);
+        assertThat(status(body(put(url + "/archived"), Map.of("archived", true)), admin)).isEqualTo(204);
+        assertThat(status(body(put(url + "/archived"), Map.of("archived", false)), admin)).isEqualTo(204);
+    }
+
+    @Test
+    void failuresLeaveNothingHalfSavedAndNoKeyInTheLogs() throws Exception {
+        String url = create("Road", engineerId);
+        submitUntilHardCopy(url);
+
+        drive.full = true;
+        assertThat(tsOrder(url, admin, "TS/1", TODAY, PDF).getContentAsString()).contains("Google Drive is full");
+        drive.full = false;
+
+        // Someone archives the project during the upload
+        drive.duringUpload = () -> jdbc.update("update projects set archived = true");
+        assertThat(tsOrder(url, admin, "TS/1", TODAY, PDF).getStatus()).isEqualTo(409);
+        drive.duringUpload = null;
+        jdbc.update("update projects set archived = false");
+        assertThat(drive.files).isEmpty();
+        assertThat(jdbc.queryForObject("select count(*) from documents", Long.class)).isZero();
+        assertThat(read(url, admin)).contains("\"stagesDone\":4");
+
+        // An access token that ended early is renewed without anyone noticing
+        drive.accessTokenRejected = true;
+        assertThat(tsOrder(url, admin, "TS/1", TODAY, PDF).getStatus()).isEqualTo(204);
+
+        drive.accessTokenRejected = true;
+        drive.loginEnded = true;
+        MockHttpServletResponse refused = send(authorized(get(pdfOf(url)), admin));
+        assertThat(refused.getStatus()).isEqualTo(503);
+        assertThat(refused.getContentAsString()).contains("--connect-google-drive");
+        assertThat(refused.getContentType()).startsWith("application/json");
+
+        assertThat(allLogs()).contains("Google Drive login refused: 400 invalid_grant", "DOCUMENT_UPLOADED")
+                .doesNotContain(FakeGoogleDrive.CLIENT_SECRET, FakeGoogleDrive.REFRESH_TOKEN,
+                        FakeGoogleDrive.ACCESS_TOKEN, FakeGoogleDrive.UPLOAD_KEY, "%PDF");
+    }
+
+    private void submitUntilHardCopy(String url) throws Exception {
+        for (String stage : new String[] {"SURVEY", "SOFT_COPY", "HARD_COPY"}) {
+            assertThat(submit(url, engineer, stage, TODAY)).isEqualTo(204);
+        }
+    }
+
+    private void moveBack(String url, Map<String, String> request) throws Exception {
+        assertThat(status(body(post(url + "/move-back"), request), admin)).isEqualTo(204);
+    }
+
+    private int upload(String url, Login login, byte[] content) throws Exception {
+        return status(multipart(url + "/allotment-order")
+                .file(new MockMultipartFile("file", "letter.pdf", "application/pdf", content))
+                .param("name", "Allotment letter"), login);
+    }
+
+    private MockHttpServletResponse tsOrder(String url, Login login, String number, LocalDate date, byte[] content)
+            throws Exception {
+        MockMultipartHttpServletRequestBuilder request = multipart(url + "/ts-order");
+        if (content != null) {
+            request.file(new MockMultipartFile("file", "C:\\scans\\order.pdf", "application/pdf", content));
+        }
+        if (date != null) {
+            request.param("date", date.toString());
+        }
+        request.param("number", number);
+        return send(request.header("Authorization", "Bearer " + login.accessToken()));
+    }
+
+    /** The address of the newest PDF of this project. */
+    private String pdfOf(String projectUrl) {
+        return "/api/documents/" + jdbc.queryForObject("select max(id) from documents where project_id = ?",
+                Long.class, idOf(projectUrl)) + "/pdf";
+    }
+}

@@ -1,0 +1,138 @@
+package com.kalyancomputers.portal.document;
+
+import com.kalyancomputers.portal.common.audit.AuditEvent;
+import com.kalyancomputers.portal.common.audit.AuditService;
+import com.kalyancomputers.portal.common.exception.ApiException;
+import com.kalyancomputers.portal.common.logging.LogText;
+import com.kalyancomputers.portal.common.security.CurrentUser;
+import com.kalyancomputers.portal.common.storage.FileStorage;
+import com.kalyancomputers.portal.common.storage.StorageException;
+import com.kalyancomputers.portal.project.ProjectDocuments;
+import com.kalyancomputers.portal.project.ProjectRef;
+import com.kalyancomputers.portal.project.ProjectService;
+import com.kalyancomputers.portal.user.Role;
+import java.time.Clock;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.multipart.MultipartFile;
+
+/**
+ * Whoever may see a project may see its current documents. Replaced ones are for the admin only.
+ * An upload is checked first, then sent to the storage, then saved. The database is not kept waiting for the storage.
+ */
+@Service
+class DocumentService {
+
+    record Pdf(String fileName, byte[] content) {
+    }
+
+    private static final Logger log = LoggerFactory.getLogger(DocumentService.class);
+    private static final String TS_ORDER_NAME = "TS order";
+    private static final int MAX_FILE_NAME = 255;
+
+    private final DocumentRepository documents;
+    private final ProjectService projects;
+    private final ProjectDocuments projectDocuments;
+    private final FileStorage storage;
+    private final TransactionTemplate transaction;
+    private final AuditService audit;
+    private final Clock clock;
+
+    DocumentService(DocumentRepository documents, ProjectService projects, ProjectDocuments projectDocuments,
+            FileStorage storage, TransactionTemplate transaction, AuditService audit, Clock clock) {
+        this.documents = documents;
+        this.projects = projects;
+        this.projectDocuments = projectDocuments;
+        this.storage = storage;
+        this.transaction = transaction;
+        this.audit = audit;
+        this.clock = clock;
+    }
+
+    List<DocumentResponse> findByProject(Long projectId, CurrentUser user) {
+        projects.findVisible(projectId, user).orElseThrow(DocumentService::notFound);
+        return documents.findByProjectIdOrderById(projectId).stream()
+                .filter(document -> maySee(document, user)).map(DocumentResponse::of).toList();
+    }
+
+    Pdf read(Long id, CurrentUser user) {
+        Document document = documents.findById(id)
+                .filter(found -> maySee(found, user) && projects.findVisible(found.getProjectId(), user).isPresent())
+                .orElseThrow(DocumentService::notFound);
+        byte[] content = storage.read(document.getStorageId());
+        log.info("DOCUMENT_VIEWED id={} project={}", id, document.getProjectId());
+        return new Pdf(document.getFileName(), content);
+    }
+
+    /** The PDF that was there before is kept and marked as replaced. */
+    void addAllotmentOrder(Long projectId, AllotmentOrderRequest request, CurrentUser admin) {
+        PdfCheck.check(request.file());
+        ProjectRef project = projects.checkAllotted(projectId, admin);
+        upload(project, request.name(), request.file(), storageId -> {
+            // Again, because the project can have changed during the upload
+            projects.checkAllotted(projectId, admin);
+            projectDocuments.markReplaced(project, Set.of(DocumentKind.ALLOTMENT_ORDER.stage()), admin);
+            save(project, DocumentKind.ALLOTMENT_ORDER, request.name(), null, request.file(), storageId, admin);
+        });
+    }
+
+    /** Submits the stage "TS order uploaded" together with its PDF. */
+    void submitTsOrder(Long projectId, TsOrderRequest request, CurrentUser admin) {
+        PdfCheck.check(request.file());
+        ProjectRef project = projects.checkTsOrder(projectId, request.date(), admin);
+        upload(project, TS_ORDER_NAME + " " + request.number(), request.file(), storageId -> {
+            projects.submitTsOrder(projectId, request.date(), admin);
+            save(project, DocumentKind.TS_ORDER, TS_ORDER_NAME, request.number(), request.file(), storageId, admin);
+        });
+    }
+
+    private void upload(ProjectRef project, String name, MultipartFile file, Consumer<String> saving) {
+        String storageId = storage.save(project.code(), name + ".pdf", file.getResource());
+        try {
+            transaction.executeWithoutResult(status -> saving.accept(storageId));
+        } catch (RuntimeException e) {
+            removeUnused(storageId);
+            throw e;
+        }
+    }
+
+    private void removeUnused(String storageId) {
+        try {
+            storage.delete(storageId);
+        } catch (StorageException e) {
+            log.warn("An unused upload stays in the storage: {}", storageId);
+        }
+    }
+
+    private void save(ProjectRef project, DocumentKind kind, String name, String orderNumber, MultipartFile file,
+            String storageId, CurrentUser admin) {
+        Document document = documents.save(new Document(project.id(), kind, name, orderNumber, fileNameOf(file),
+                file.getSize(), storageId, admin.id(), clock.instant()));
+        String detail = "%s %s %s%s, file %s, %d bytes".formatted(project.code(), kind, name,
+                orderNumber == null ? "" : " " + orderNumber, document.getFileName(), file.getSize());
+        audit.record(AuditEvent.DOCUMENT_UPLOADED, admin.id(), "DOCUMENT", document.getId(), detail);
+        log.info("{} id={} {}", AuditEvent.DOCUMENT_UPLOADED, document.getId(), detail);
+    }
+
+    /** Without a path, and short enough for the database. */
+    private static String fileNameOf(MultipartFile file) {
+        String name = LogText.clean(file.getOriginalFilename());
+        name = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1).strip();
+        return name.isEmpty() ? "document.pdf" : name.substring(Math.max(0, name.length() - MAX_FILE_NAME));
+    }
+
+    private static boolean maySee(Document document, CurrentUser user) {
+        return !document.isReplaced() || user.role() == Role.ADMIN;
+    }
+
+    private static ApiException notFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND",
+                "This document does not exist or you may not see it.");
+    }
+}

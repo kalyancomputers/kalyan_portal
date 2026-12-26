@@ -10,8 +10,10 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { errorMessage } from '../../core/errors/api-error';
 import { DateField } from '../../shared/date-field';
+import { PdfField } from '../../shared/pdf-field';
 import { todayInIndia } from '../../shared/portal-date-adapter';
 import { Toast } from '../../shared/toast';
+import { Documents, ProjectDocument } from '../documents/documents';
 import { Division } from '../locations/location.models';
 import { Person } from '../people/people.models';
 import { Project } from './project.models';
@@ -25,6 +27,7 @@ import { Project } from './project.models';
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    PdfField,
     ReactiveFormsModule,
     RouterLink,
   ],
@@ -35,6 +38,7 @@ export class ProjectFormPage {
   readonly #http = inject(HttpClient);
   readonly #router = inject(Router);
   readonly #toast = inject(Toast);
+  readonly #documents = inject(Documents);
   protected readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id');
 
   protected readonly form = inject(NonNullableFormBuilder).group({
@@ -44,10 +48,19 @@ export class ProjectFormPage {
     talukaId: ['', Validators.required],
     allottedOn: [''],
     engineerId: [''],
+    documentName: ['Allotment order', Validators.maxLength(200)],
   });
   readonly #values = toSignal(this.form.valueChanges, { initialValue: this.form.value });
 
   protected readonly project = signal<Project | undefined>(undefined);
+  protected readonly pdf = signal<File | null>(null);
+  readonly #currentPdf = signal<ProjectDocument | undefined>(undefined);
+  protected readonly pdfHint = computed(() => {
+    const current = this.#currentPdf();
+    return current
+      ? `Now: ${current.name} (${current.fileName}). A new PDF takes its place, the old one is kept as replaced.`
+      : '';
+  });
   protected readonly divisions = signal<Division[]>([]);
   protected readonly engineers = signal<Person[]>([]);
   protected readonly loaded = signal(false);
@@ -80,7 +93,7 @@ export class ProjectFormPage {
   }
 
   protected async save(): Promise<void> {
-    const { name, talukaId, allottedOn, engineerId } = this.form.getRawValue();
+    const { name, talukaId, allottedOn, engineerId, documentName } = this.form.getRawValue();
     this.error.set('');
     if (this.busy() || this.form.invalid) {
       this.form.markAllAsTouched();
@@ -88,6 +101,15 @@ export class ProjectFormPage {
     }
     if (!allottedOn !== !engineerId) {
       this.error.set('Enter the date allotted and the engineer together, or neither.');
+      return;
+    }
+    const pdf = this.pdf();
+    if (pdf && !allottedOn) {
+      this.error.set('A PDF can be added only together with the date allotted and the engineer.');
+      return;
+    }
+    if (pdf && !documentName.trim()) {
+      this.error.set('Enter the document name.');
       return;
     }
     this.busy.set(true);
@@ -102,6 +124,9 @@ export class ProjectFormPage {
         await firstValueFrom(this.#http.put(`/api/projects/${this.id}`, body));
       }
       const id = this.id ?? (await firstValueFrom(this.#http.post<number>('/api/projects', body)));
+      if (pdf && !(await this.#uploaded(id, documentName, pdf))) {
+        return;
+      }
       await this.#router.navigate(['/projects', id]);
       this.#toast.success(this.id ? 'Project saved.' : `Project "${name.trim()}" created.`);
     } catch (error) {
@@ -111,19 +136,35 @@ export class ProjectFormPage {
     }
   }
 
+  /** The project is already saved here, so when only the PDF fails, the user continues on the edit page. */
+  async #uploaded(id: number | string, documentName: string, pdf: File): Promise<boolean> {
+    try {
+      await this.#documents.addAllotmentOrder(id, documentName, pdf);
+      return true;
+    } catch (error) {
+      await this.#router.navigate(['/projects', id, 'edit']);
+      this.#toast.error(error, 'The project is saved, but the PDF is not. ');
+      return false;
+    }
+  }
+
   async #load(): Promise<void> {
     try {
-      const [divisions, engineers, project] = await Promise.all([
+      const [divisions, engineers, project, documents] = await Promise.all([
         firstValueFrom(this.#http.get<Division[]>('/api/locations')),
         firstValueFrom(this.#http.get<Person[]>('/api/engineers')),
         this.id
           ? firstValueFrom(this.#http.get<Project>(`/api/projects/${this.id}`))
           : Promise.resolve(undefined),
+        this.id ? this.#documents.findByProject(this.id) : Promise.resolve([]),
       ]);
       this.divisions.set(divisions);
       // An inactive engineer stays in the list only where already assigned
       this.engineers.set(engineers.filter((e) => e.active || e.id === project?.engineerId));
       this.project.set(project);
+      this.#currentPdf.set(
+        documents.find((entry) => entry.kind === 'ALLOTMENT_ORDER' && !entry.replacedAt),
+      );
       if (project) {
         this.form.patchValue({
           name: project.name,

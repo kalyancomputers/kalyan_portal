@@ -38,6 +38,35 @@ In a PowerShell window (not Git Bash or IntelliJ), from `backend/`:
 It asks for your name and a password for the portal user `kc`. This is not the MySQL user `kc`: use a
 different password. If you forget it, run the last line with `--reset-admin-password` instead.
 
+### Google Drive
+The PDFs are kept in the agency's Google Drive. Do this once, signed in at https://console.cloud.google.com with the
+agency's Google account:
+1. Create a project and enable the **Google Drive API**.
+2. Google Auth Platform > Branding: name and email addresses, no logo.
+3. Audience: External. While the status is "Testing", add the agency's account as a test user.
+4. Data Access: only `.../auth/drive.file`. The portal can then reach only files it created itself.
+5. Clients > Create client > **Desktop app**. Put its ID and secret into `backend/application-local.yml`, under the
+   `portal:` line that may already be there:
+
+        portal:
+          google-drive:
+            client-id: "..."
+            client-secret: "..."
+
+6. In a PowerShell window, from `backend/`, after the `package` command under "First admin":
+
+        & "$env:JAVA_HOME\bin\java.exe" -jar target\portal-0.0.1-SNAPSHOT.jar --connect-google-drive
+
+   Log in with the agency's account in the browser. Add the `refresh-token` line it shows below `client-secret` and
+   restart the portal. `document.log` then says `Google Drive is connected`.
+
+**In "Testing" the login to Google Drive ends after 7 days**; then repeat step 6. Before real use, publish the app
+under Audience. Google asks for a public home page, privacy policy and terms page on the agency's own domain for that.
+Repeat step 6 after publishing: a key made in "Testing" keeps its 7-day limit.
+
+Do not share or delete the files in the Drive folder "Kalyan Portal". Without Google Drive the
+portal works, except for uploading and viewing PDFs.
+
 ### Tests
 In PowerShell, from `backend/`:
 

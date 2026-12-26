@@ -33,6 +33,7 @@ const PROJECT: Project = {
   stagesDone: 1,
   nextStage: 'SURVEY',
   canSubmitNext: true,
+  canDelete: false,
   delayedByDays: 0,
   totalDays: 5,
 };
@@ -73,6 +74,16 @@ describe('projects', () => {
     );
     expect(await textOf(ProjectPage, 'ADMIN', '/api/projects/1', PROJECT)).toContain(
       'Admin correction',
+    );
+  });
+
+  it('lets only the admin upload the TS order', async () => {
+    const waiting: Project = { ...PROJECT, nextStage: 'TS_ORDER', canSubmitNext: false };
+    expect(await textOf(ProjectPage, 'ADMIN', '/api/projects/1', waiting)).toContain(
+      'TS order PDF',
+    );
+    expect(await textOf(ProjectPage, 'ENGINEER', '/api/projects/1', waiting)).not.toMatch(
+      /TS order PDF|Choose file/,
     );
   });
 });

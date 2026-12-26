@@ -19,15 +19,18 @@ Private internal app for an agency handling Roads & Buildings work. Not an offic
 - JWT access token (15 min, kept in memory) plus rotating HttpOnly refresh cookie. Passwords hashed with BCrypt. A login ends after 1 day without use and after 7 days at most. Passwords have at least 10 characters.
 - Seven project stages, strictly in this order: date allotted, survey, soft copy submitted, hard copy submitted, TS order uploaded, sent by courier, received. Engineers submit survey, soft copy and hard copy of their own projects; the admin can submit all stages. A submitted stage cannot be edited or reverted by the engineer. The admin can correct a date or move the project back to any submitted stage, always with a reason that goes to the audit log. The chosen stage stays submitted and all stages after it are removed. Moving back to pending also removes the engineer.
 - Stage dates are never in the future (Indian time) or before the stage before. The allotment date and the engineer are given together; without them a project is pending.
-- Only pending projects can be deleted. Others are archived: read-only, and visible only to the admin.
-- TS order can be uploaded by admin only after the hard copy is submitted.
+- Only pending projects without documents can be deleted. Others are archived: read-only, and visible only to the admin.
+- TS order can be uploaded by admin only after the hard copy is submitted. Number, date and PDF are all required; the date is the stage date.
+- The allotment PDF is optional and can be exchanged. It needs an allotted project.
+- PDFs are never deleted. An exchanged PDF, or one whose stage is removed by moving back, is marked as replaced and visible to the admin only. A project with documents cannot be deleted, only archived.
+- Uploads: at most 25 MB, and the content must be a PDF (`PdfCheck`). Engineers view current PDFs of their own projects only and never upload.
 - An officer always has at least one area (division, sub division or taluka), when added and when edited. An area covers everything under it. Step 8 must filter every officer request on the server by these areas (`PersonService.findAreas`).
 - Engineers and officers get a temporary password made by the server. It is shown to the admin once, never logged, and must be changed at the first login. Setting someone inactive or resetting their password ends their logins.
 - Someone who has ever tried to sign in cannot be deleted, only set inactive.
 - Audit log for important operations. Validate all input. Use DTOs, not entities, in the API.
 - `AdminAccountService` (first admin, password reset) is for the command line only. Never make it reachable through the API.
 - BOQ screen is admin only. Project data entry is done separately.
-- Files go to the agency's Google Drive through the backend and stay Restricted. Temporary links only for PDFs uploaded through the portal; store only the SHA-256 hash of the token.
+- Files go to the agency's Google Drive through the backend (`FileStorage`) and stay Restricted. The portal never gives out Drive links. The login comes from `--connect-google-drive`, command line only. Temporary links only for PDFs uploaded through the portal; store only the SHA-256 hash of the token.
 - Never write passwords, keys or tokens into files. Use environment variables (`DB_PASSWORD`, `JWT_SECRET`, ...).
 - `backend/application-local.yml` holds the owner's local secrets and is ignored by Git. Never open, print, copy or commit it.
 
@@ -43,6 +46,7 @@ Private internal app for an agency handling Roads & Buildings work. Not an offic
 
 ## Testing
 - This is a small application: test only major and security-related behaviour.
+- Tests never reach the real Google Drive: `FakeGoogleDrive` stands in for it.
 - Tests use only the local MySQL database `kalyan_portal_test`, never `kalyan_portal`. No H2. Keep `TestDatabaseGuard`.
 - Run from `backend/`: `.\mvnw.cmd test` (JDK 25, `JAVA_HOME` set).
 
@@ -58,12 +62,9 @@ Private internal app for an agency handling Roads & Buildings work. Not an offic
 - DB user is `kc`, database `kalyan_portal`.
 
 ## Plan and status
-Done: project setup; step 1 (Flyway V1 `users`, `refresh_tokens`); step 2 (backend login, V2 `audit_log`, V3 login expiry, logging); step 3 (`--create-admin` and `--reset-admin-password` commands, run by the owner); step 4 (login screen, change password, home placeholder, browser error reports); step 5 (navy look, side menu, Divisions & Talukas, V4 locations); step 6 (Engineers & Staff, Government Officers with areas, temporary passwords, V5); step 7 (projects, progress, stage timelines, V6).
-Next (each needs the owner's approval): 8 Documents in Google Drive, TS order, officers' page; 9 Temporary links; 10 BOQ; 11 Dashboard and calendar.
+Done: project setup; step 1 (Flyway V1 `users`, `refresh_tokens`); step 2 (backend login, V2 `audit_log`, V3 login expiry, logging); step 3 (`--create-admin` and `--reset-admin-password` commands, run by the owner); step 4 (login screen, change password, home placeholder, browser error reports); step 5 (navy look, side menu, Divisions & Talukas, V4 locations); step 6 (Engineers & Staff, Government Officers with areas, temporary passwords, V5); step 7 (projects, progress, stage timelines, V6); step 8a (Google Drive, allotment order and TS order PDFs, V7).
+Next (each needs the owner's approval): 8b documents screen, other documents, officers' page filtered by areas; 9 Temporary links; 10 BOQ; 11 Dashboard and calendar.
 
-Step 8 must also add, as in the design:
-- PDF upload (allotment order) with a document name in the "Allotment" part of the project form.
-- The stage "TS order uploaded" on the project page: number, date and PDF, admin only, after the hard copy. Until then no project can get past the hard copy (`Stage.needsOnlyADate`). Decide what happens to the PDF when the admin moves the project back and this stage is removed.
-- The "Documents" part of the project page.
+Before real use: buy the domain, publish the Google app and connect again, because a login made in "Testing" ends after 7 days.
 
 Work in small steps and show the plan before large changes.

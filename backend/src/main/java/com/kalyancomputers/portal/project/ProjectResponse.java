@@ -11,11 +11,12 @@ import java.util.Map;
  * @param stages always all seven, in order
  * @param nextStage empty when the project is finished
  * @param canSubmitNext whether the user who asked may submit the next stage now
+ * @param canDelete only for a project that is pending and has no documents
  * @param totalDays from the allotment until today, or until it was received
  */
 record ProjectResponse(Long id, String code, String name, TalukaPath place, Long engineerId, String engineer,
         ProjectStatus status, boolean archived, List<StageResponse> stages, int stagesDone, Stage nextStage,
-        boolean canSubmitNext, long delayedByDays, Long totalDays) {
+        boolean canSubmitNext, boolean canDelete, long delayedByDays, Long totalDays) {
 
     /**
      * @param doneOn empty when not submitted yet
@@ -25,7 +26,7 @@ record ProjectResponse(Long id, String code, String name, TalukaPath place, Long
     }
 
     static ProjectResponse of(Project project, TalukaPath place, String engineer, Map<Stage, LocalDate> done,
-            Map<Stage, Integer> expectedDays, LocalDate today, boolean admin) {
+            Map<Stage, Integer> expectedDays, LocalDate today, boolean admin, boolean hasDocuments) {
         List<StageResponse> stages = new ArrayList<>();
         Stage next = null;
         LocalDate previous = null;
@@ -50,8 +51,9 @@ record ProjectResponse(Long id, String code, String name, TalukaPath place, Long
                 : ChronoUnit.DAYS.between(start, next == null ? done.get(Stage.RECEIVED) : today);
         boolean canSubmitNext = next != null && next.needsOnlyADate() && !project.isArchived()
                 && (admin || next.isForEngineer());
+        boolean canDelete = admin && done.isEmpty() && !hasDocuments && !project.isArchived();
         return new ProjectResponse(project.getId(), project.getCode(), project.getName(), place,
                 project.getEngineerId(), engineer, ProjectStatus.afterStages(done.size()), project.isArchived(),
-                stages, done.size(), next, canSubmitNext, delayedBy, totalDays);
+                stages, done.size(), next, canSubmitNext, canDelete, delayedBy, totalDays);
     }
 }

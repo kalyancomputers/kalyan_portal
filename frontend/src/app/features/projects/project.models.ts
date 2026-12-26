@@ -54,6 +54,8 @@ export interface Project {
   stagesDone: number;
   nextStage: Stage | null;
   canSubmitNext: boolean;
+  /** Pending and without documents. Other projects are archived. */
+  canDelete: boolean;
   delayedByDays: number;
   totalDays: number | null;
 }

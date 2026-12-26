@@ -147,7 +147,7 @@
                     [attr.aria-label]="'Edit ' + project.code"
                     >Edit</a
                   >
-                  @if (project.status === 'PENDING') {
+                  @if (project.canDelete) {
                     <button
                       matButton="outlined"
                       [attr.aria-label]="'Delete ' + project.code"

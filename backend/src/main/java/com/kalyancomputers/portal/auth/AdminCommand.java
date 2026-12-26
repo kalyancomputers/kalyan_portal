@@ -18,9 +18,13 @@ public final class AdminCommand {
     private static final String RESET = "--reset-admin-password";
     private static final int MAX_NAME = 150;
 
-    /** Separate from the portal, which may be running: only this computer, any free port, own log folder. */
+    /**
+     * Separate from the portal, which may be running: only this computer, any free port, own log folder.
+     * Google Drive is not needed here.
+     */
     private static final List<String> SETTINGS = List.of("--server.address=127.0.0.1", "--server.port=0",
-            "--portal.log-dir=logs/admin-command", "--logging.threshold.console=ERROR");
+            "--portal.log-dir=logs/admin-command", "--logging.threshold.console=ERROR",
+            "--portal.google-drive.refresh-token=");
 
     private AdminCommand() {
     }

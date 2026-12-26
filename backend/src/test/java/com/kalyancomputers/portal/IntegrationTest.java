@@ -24,7 +24,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -40,7 +43,19 @@ abstract class IntegrationTest {
 
     static final String LOG_DIR = "target/test-logs";
     static final String PASSWORD = "Correct-Horse-91";
+    /** One for all tests, because they share one running portal. */
+    static final FakeGoogleDrive drive = new FakeGoogleDrive();
     static final String NEW_PASSWORD = "Battery-Staple-37";
+
+    /** Also keeps the settings in application-local.yml from being used. */
+    @DynamicPropertySource
+    static void useFakeGoogleDrive(DynamicPropertyRegistry registry) {
+        registry.add("portal.google-drive.client-id", () -> "test-client");
+        registry.add("portal.google-drive.client-secret", () -> FakeGoogleDrive.CLIENT_SECRET);
+        registry.add("portal.google-drive.refresh-token", () -> FakeGoogleDrive.REFRESH_TOKEN);
+        registry.add("portal.google-drive.api-url", drive::url);
+        registry.add("portal.google-drive.token-url", () -> drive.url() + "/token");
+    }
 
     @TestConfiguration
     static class Config {
@@ -79,8 +94,10 @@ abstract class IntegrationTest {
     @BeforeEach
     void createUser() {
         assertThat(jdbc.queryForObject("select database()", String.class)).isEqualTo(TestDatabaseGuard.TEST_DATABASE);
+        drive.reset();
         jdbc.update("delete from audit_log");
         jdbc.update("delete from refresh_tokens");
+        jdbc.update("delete from documents");
         jdbc.update("delete from project_stages");
         jdbc.update("delete from projects");
         jdbc.update("delete from officer_areas");
@@ -124,11 +141,12 @@ abstract class IntegrationTest {
         return request.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
     }
 
-    static MockHttpServletRequestBuilder authorized(MockHttpServletRequestBuilder request, Login login) {
+    static AbstractMockHttpServletRequestBuilder<?> authorized(
+            AbstractMockHttpServletRequestBuilder<?> request, Login login) {
         return request.header("Authorization", "Bearer " + login.accessToken);
     }
 
-    MockHttpServletResponse send(MockHttpServletRequestBuilder request) throws Exception {
+    MockHttpServletResponse send(AbstractMockHttpServletRequestBuilder<?> request) throws Exception {
         return mvc.perform(request).andReturn().getResponse();
     }
 

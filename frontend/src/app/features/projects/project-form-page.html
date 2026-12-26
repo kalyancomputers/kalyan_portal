@@ -8,7 +8,7 @@
     <section class="card">
       <h2>Project</h2>
       <div class="columns">
-        <div class="field name">
+        <div class="field wide">
           <label for="name">Project name *</label>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <input matInput id="name" formControlName="name" autocomplete="off" />
@@ -72,6 +72,14 @@
     <section class="card">
       <h2>Allotment</h2>
       <div class="columns">
+        <app-pdf-field class="wide" label="Upload PDF" [hint]="pdfHint()" [(file)]="pdf" />
+        <div class="field">
+          <label for="documentName">Document name</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input matInput id="documentName" formControlName="documentName" autocomplete="off" />
+            <mat-error>Use at most 200 characters.</mat-error>
+          </mat-form-field>
+        </div>
         <div class="field">
           <label for="allottedOn">Date allotted</label>
           <app-date-field
@@ -104,7 +112,7 @@
         </div>
       </div>
       @if (!allotted()) {
-        <p class="muted">Leave both empty to keep the project pending.</p>
+        <p class="muted">Leave the date and the engineer empty to keep the project pending.</p>
       }
     </section>
 
