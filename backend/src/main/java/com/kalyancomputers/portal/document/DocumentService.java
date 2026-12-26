@@ -18,6 +18,7 @@ import com.kalyancomputers.portal.project.Stage;
 import com.kalyancomputers.portal.user.Role;
 import java.time.Clock;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -42,7 +43,7 @@ class DocumentService implements SharedDocuments {
     }
 
     private static final Logger log = LoggerFactory.getLogger(DocumentService.class);
-    private static final String TS_ORDER_NAME = "TS order";
+    private static final String PDF_ENDING = ".pdf";
     private static final int MAX_FILE_NAME = 255;
 
     private final DocumentRepository documents;
@@ -126,7 +127,7 @@ class DocumentService implements SharedDocuments {
     void add(NewDocumentRequest request, CurrentUser admin) {
         if (!request.kind().isAddedOnDocumentsScreen()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "WRONG_CATEGORY",
-                    "Allotment and TS orders are uploaded with their project.");
+                    "Allotment, TS and DTP orders are uploaded with their project.");
         }
         PdfCheck.check(request.file());
         ProjectRef project = projects.checkNotArchived(request.projectId(), admin);
@@ -145,7 +146,7 @@ class DocumentService implements SharedDocuments {
             Document document = find(id, admin);
             if (!document.getKind().isAddedOnDocumentsScreen()) {
                 throw new ApiException(HttpStatus.CONFLICT, "NEVER_DELETED",
-                        "Allotment and TS orders cannot be deleted.");
+                        "Allotment, TS and DTP orders cannot be deleted.");
             }
             if (!document.isCurrent()) {
                 throw new ApiException(HttpStatus.CONFLICT, "ALREADY_REMOVED",
@@ -171,18 +172,19 @@ class DocumentService implements SharedDocuments {
         });
     }
 
-    /** Submits the stage "TS order uploaded" together with its PDF. */
-    void submitTsOrder(Long projectId, TsOrderRequest request, CurrentUser admin) {
+    /** Submits the stage of a TS or DTP order together with its PDF. */
+    void submitOrder(Long projectId, DocumentKind kind, OrderRequest request, CurrentUser admin) {
         PdfCheck.check(request.file());
-        ProjectRef project = projects.checkTsOrder(projectId, request.date(), admin);
-        upload(project, TS_ORDER_NAME + " " + request.number(), request.file(), storageId -> {
-            projects.submitTsOrder(projectId, request.date(), admin);
-            save(project, DocumentKind.TS_ORDER, TS_ORDER_NAME, request.number(), request.file(), storageId, admin);
+        ProjectRef project = projects.checkOrder(projectId, kind.stage(), request.date(), admin);
+        upload(project, request.name(), request.file(), storageId -> {
+            projects.submitOrder(projectId, kind.stage(), request.date(), admin);
+            save(project, kind, request.name(), request.number(), request.file(), storageId, admin);
         });
     }
 
     private void upload(ProjectRef project, String name, MultipartFile file, Consumer<String> saving) {
-        String storageId = storage.save(project.code(), name + ".pdf", file.getResource());
+        String fileName = name.toLowerCase(Locale.ROOT).endsWith(PDF_ENDING) ? name : name + PDF_ENDING;
+        String storageId = storage.save(project.code(), fileName, file.getResource());
         try {
             transaction.executeWithoutResult(status -> saving.accept(storageId));
         } catch (RuntimeException e) {

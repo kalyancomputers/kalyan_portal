@@ -84,8 +84,15 @@ class DocumentController {
 
     @PostMapping("/projects/{projectId}/ts-order")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void submitTsOrder(@PathVariable Long projectId, @Valid @ModelAttribute TsOrderRequest request,
+    void submitTsOrder(@PathVariable Long projectId, @Valid @ModelAttribute OrderRequest request,
             @AuthenticationPrincipal CurrentUser admin) {
-        service.submitTsOrder(projectId, request, admin);
+        service.submitOrder(projectId, DocumentKind.TS_ORDER, request, admin);
+    }
+
+    @PostMapping("/projects/{projectId}/dtp-order")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void submitDtpOrder(@PathVariable Long projectId, @Valid @ModelAttribute OrderRequest request,
+            @AuthenticationPrincipal CurrentUser admin) {
+        service.submitOrder(projectId, DocumentKind.DTP_ORDER, request, admin);
     }
 }

@@ -147,8 +147,8 @@ class DocumentTest extends ProjectTestBase {
         assertThat(tsOrder(url, admin, "TS/1", TODAY, PDF).getStatus()).isEqualTo(409);
         submitUntilHardCopy(url);
 
-        assertThat(tsOrder(url, admin, " ", TODAY, PDF).getContentAsString()).contains("Enter the TS order number.");
-        assertThat(tsOrder(url, admin, "TS/1", null, PDF).getContentAsString()).contains("Enter the TS order date.");
+        assertThat(tsOrder(url, admin, " ", TODAY, PDF).getContentAsString()).contains("Enter the order number.");
+        assertThat(tsOrder(url, admin, "TS/1", null, PDF).getContentAsString()).contains("Enter the order date.");
         assertThat(tsOrder(url, admin, "TS/1", TODAY, null).getContentAsString()).contains("Choose the PDF");
         assertThat(tsOrder(url, admin, "TS/1", TODAY.plusDays(1), PDF).getStatus()).isEqualTo(400);
         assertThat(tsOrder(url, admin, "TS/1", START, PDF).getStatus()).isEqualTo(400);
@@ -158,7 +158,48 @@ class DocumentTest extends ProjectTestBase {
         assertThat(read(url, engineer)).contains("\"status\":\"TS_UPLOADED\"");
         assertThat(read(url + "/documents", engineer)).contains("\"orderNumber\":\"TS/1\"");
         assertThat(tsOrder(url, admin, "TS/1", TODAY, PDF).getStatus()).isEqualTo(409);
-        assertThat(submit(url, admin, "COURIER", TODAY)).isEqualTo(204);
+        assertThat(submit(url, admin, "DTP_SUBMITTED", TODAY)).isEqualTo(204);
+    }
+
+    @Test
+    void dtpOrderNeedsItsPdfAndIsSeenLikeTheTsOrder() throws Exception {
+        String url = create("Road", engineerId);
+        giveArea(addUser("officer1", "OFFICER"), "taluka_id", talukaId);
+        Login officer = loginFrom(login("officer1", PASSWORD));
+        addUser("officer2", "OFFICER");
+        Login otherOfficer = loginFrom(login("officer2", PASSWORD));
+        Login otherEngineer = loginFrom(login("engineer2", PASSWORD));
+        submitUntilHardCopy(url);
+        assertThat(tsOrder(url, admin, "TS/1", TODAY, PDF).getStatus()).isEqualTo(204);
+        assertThat(order(url, "dtp-order", admin, "DTP/1", TODAY, "DTP_Road", PDF).getStatus()).isEqualTo(409);
+        assertThat(submit(url, admin, "DTP_SUBMITTED", TODAY)).isEqualTo(204);
+
+        assertThat(order(url, "dtp-order", admin, "", TODAY, "DTP_Road", PDF).getStatus()).isEqualTo(400);
+        assertThat(order(url, "dtp-order", admin, "DTP/1", null, "DTP_Road", PDF).getStatus()).isEqualTo(400);
+        assertThat(order(url, "dtp-order", admin, "DTP/1", TODAY, " ", PDF).getStatus()).isEqualTo(400);
+        assertThat(order(url, "dtp-order", admin, "DTP/1", TODAY, "DTP_Road", null).getStatus()).isEqualTo(400);
+        for (Login other : new Login[] {engineer, officer}) {
+            assertThat(order(url, "dtp-order", other, "DTP/1", TODAY, "DTP_Road", PDF).getStatus()).isEqualTo(403);
+        }
+        assertThat(order(url, "dtp-order", admin, "DTP/1", TODAY, "DTP_Road", OTHER_PDF).getStatus()).isEqualTo(204);
+
+        String pdf = pdfOf(url);
+        assertThat(read(url, engineer)).contains("\"status\":\"DTP_ORDER\"", "\"nextStage\":null");
+        for (Login allowed : new Login[] {admin, engineer, officer}) {
+            assertThat(send(authorized(get(pdf), allowed)).getContentAsByteArray()).isEqualTo(OTHER_PDF);
+        }
+        assertHidden(pdf, otherEngineer);
+        assertHidden(pdf, otherOfficer);
+        assertThat(status(delete(pdf.replace("/pdf", "")), admin)).isEqualTo(409);
+
+        add(url, admin, "BILL");
+        assertThat(drive.names).containsExactly("TS_Road.pdf", "DTP_Road.pdf", "Private BILL.pdf");
+
+        moveBack(url, Map.of("stage", "DTP_SUBMITTED", "reason", "wrong order"));
+        assertThat(status(get(pdf), engineer)).isEqualTo(404);
+        assertThat(status(get(pdf), officer)).isEqualTo(404);
+        assertThat(status(get(pdf), admin)).isEqualTo(200);
+        assertThat(read("/api/documents", officer)).contains("TS/1").doesNotContain("DTP/1");
     }
 
     @Test
@@ -268,14 +309,19 @@ class DocumentTest extends ProjectTestBase {
 
     private MockHttpServletResponse tsOrder(String url, Login login, String number, LocalDate date, byte[] content)
             throws Exception {
-        MockMultipartHttpServletRequestBuilder request = multipart(url + "/ts-order");
+        return order(url, "ts-order", login, number, date, "TS_Road", content);
+    }
+
+    private MockHttpServletResponse order(String url, String kind, Login login, String number, LocalDate date,
+            String name, byte[] content) throws Exception {
+        MockMultipartHttpServletRequestBuilder request = multipart(url + "/" + kind);
         if (content != null) {
             request.file(new MockMultipartFile("file", "C:\\scans\\order.pdf", "application/pdf", content));
         }
         if (date != null) {
             request.param("date", date.toString());
         }
-        request.param("number", number);
+        request.param("number", number).param("name", name);
         return send(request.header("Authorization", "Bearer " + login.accessToken()));
     }
 

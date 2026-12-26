@@ -10,6 +10,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { errorMessage } from '../../core/errors/api-error';
 import { DateField } from '../../shared/date-field';
+import { nameOf, suggestName } from '../../shared/document-name';
 import { PdfField } from '../../shared/pdf-field';
 import { todayInIndia } from '../../shared/portal-date-adapter';
 import { Toast } from '../../shared/toast';
@@ -48,7 +49,7 @@ export class ProjectFormPage {
     talukaId: ['', Validators.required],
     allottedOn: [''],
     engineerId: [''],
-    documentName: ['Allotment order', Validators.maxLength(200)],
+    documentName: ['', Validators.maxLength(200)],
   });
   readonly #values = toSignal(this.form.valueChanges, { initialValue: this.form.value });
 
@@ -90,6 +91,12 @@ export class ProjectFormPage {
 
   protected subDivisionChanged(): void {
     this.form.patchValue({ talukaId: '' });
+  }
+
+  /** Suggests the name of the file as the name of the document. */
+  protected choosePdf(file: File | null): void {
+    this.pdf.set(file);
+    suggestName(this.form.controls.documentName, nameOf(file));
   }
 
   protected async save(): Promise<void> {

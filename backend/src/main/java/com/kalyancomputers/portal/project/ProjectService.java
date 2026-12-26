@@ -165,18 +165,18 @@ public class ProjectService {
         return ProjectRef.of(project);
     }
 
-    /** Whether the TS order could be submitted now. */
-    public ProjectRef checkTsOrder(Long id, LocalDate orderDate, CurrentUser admin) {
+    /** Whether this order, TS or DTP, could be submitted now. */
+    public ProjectRef checkOrder(Long id, Stage order, LocalDate orderDate, CurrentUser admin) {
         Project project = findForChange(id, admin);
-        checkDate(Stage.TS_ORDER, orderDate, findDoneBefore(Stage.TS_ORDER, id));
+        checkDate(order, orderDate, findDoneBefore(order, id));
         return ProjectRef.of(project);
     }
 
     /** The caller saves the PDF in the same transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void submitTsOrder(Long id, LocalDate orderDate, CurrentUser admin) {
+    public void submitOrder(Long id, Stage order, LocalDate orderDate, CurrentUser admin) {
         Project project = findForChange(id, admin);
-        submit(project, Stage.TS_ORDER, orderDate, findDoneBefore(Stage.TS_ORDER, id), admin);
+        submit(project, order, orderDate, findDoneBefore(order, id), admin);
     }
 
     void correctDate(Long id, CorrectDateRequest request, CurrentUser admin) {
@@ -345,7 +345,7 @@ public class ProjectService {
         if (before != null && done.containsKey(before) && date.isBefore(done.get(before))) {
             throw badRequest("DATE_TOO_EARLY", "The date cannot be before \"" + before.label() + "\".");
         }
-        Stage after = stage == Stage.RECEIVED ? null : Stage.values()[stage.ordinal() + 1];
+        Stage after = stage == Stage.DTP_ORDER ? null : Stage.values()[stage.ordinal() + 1];
         if (after != null && done.containsKey(after) && date.isAfter(done.get(after))) {
             throw badRequest("DATE_TOO_LATE", "The date cannot be after \"" + after.label() + "\".");
         }

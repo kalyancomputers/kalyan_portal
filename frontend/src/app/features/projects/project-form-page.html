@@ -72,11 +72,23 @@
     <section class="card">
       <h2>Allotment</h2>
       <div class="columns">
-        <app-pdf-field class="wide" label="Upload PDF" [hint]="pdfHint()" [(file)]="pdf" />
+        <app-pdf-field
+          class="wide"
+          label="Upload PDF"
+          [hint]="pdfHint()"
+          [file]="pdf()"
+          (fileChange)="choosePdf($event)"
+        />
         <div class="field">
           <label for="documentName">Document name</label>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <input matInput id="documentName" formControlName="documentName" autocomplete="off" />
+            <input
+              matInput
+              id="documentName"
+              formControlName="documentName"
+              autocomplete="off"
+              placeholder="Filled in when you choose the PDF"
+            />
             <mat-error>Use at most 200 characters.</mat-error>
           </mat-form-field>
         </div>

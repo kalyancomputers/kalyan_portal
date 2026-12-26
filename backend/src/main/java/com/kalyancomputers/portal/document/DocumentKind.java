@@ -8,6 +8,7 @@ enum DocumentKind {
     /** Belong to a stage: a project has at most one current document of each. */
     ALLOTMENT_ORDER(Audience.PROJECT_PEOPLE, Stage.DATE_ALLOTTED),
     TS_ORDER(Audience.PROJECT_PEOPLE, Stage.TS_ORDER),
+    DTP_ORDER(Audience.PROJECT_PEOPLE, Stage.DTP_ORDER),
     /** Added by the admin on the Documents screen. */
     BILL(Audience.ADMIN_ONLY, null),
     DRAWING(Audience.ADMIN_ONLY, null),
@@ -35,6 +36,11 @@ enum DocumentKind {
     /** The others are uploaded together with their stage and are never deleted. */
     boolean isAddedOnDocumentsScreen() {
         return stage == null;
+    }
+
+    /** Empty for documents added on the Documents screen. */
+    Stage stage() {
+        return stage;
     }
 
     /** When the project is moved back and this stage is removed, the document is marked as replaced. */

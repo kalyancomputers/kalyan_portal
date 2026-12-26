@@ -12,7 +12,7 @@ import java.util.Map;
  * @param nextStage empty when the project is finished
  * @param canSubmitNext whether the user who asked may submit the next stage now
  * @param canDelete only for a project that is pending and has no documents
- * @param totalDays from the allotment until today, or until it was received
+ * @param totalDays from the allotment until today, or until the DTP order
  */
 record ProjectResponse(Long id, String code, String name, TalukaPath place, Long engineerId, String engineer,
         ProjectStatus status, boolean archived, List<StageResponse> stages, int stagesDone, Stage nextStage,
@@ -48,7 +48,7 @@ record ProjectResponse(Long id, String code, String name, TalukaPath place, Long
         }
         LocalDate start = done.get(Stage.DATE_ALLOTTED);
         Long totalDays = start == null ? null
-                : ChronoUnit.DAYS.between(start, next == null ? done.get(Stage.RECEIVED) : today);
+                : ChronoUnit.DAYS.between(start, next == null ? done.get(Stage.DTP_ORDER) : today);
         boolean canSubmitNext = next != null && next.needsOnlyADate() && !project.isArchived()
                 && (admin || next.isForEngineer());
         boolean canDelete = admin && done.isEmpty() && !hasDocuments && !project.isArchived();

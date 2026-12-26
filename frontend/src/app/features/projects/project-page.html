@@ -73,7 +73,7 @@
               (submit)="$event.preventDefault(); submitNext(project.nextStage)"
             >
               <div class="field">
-                <label for="doneOn">{{ stageNames[project.nextStage] }} on</label>
+                <label for="doneOn">{{ stageNames[project.nextStage] }} date</label>
                 <app-date-field
                   inputId="doneOn"
                   [formControl]="doneOn"
@@ -93,21 +93,21 @@
           } @else if (project.nextStage === 'DATE_ALLOTTED') {
             <p>Enter the date allotted and choose the engineer.</p>
             <a matButton="filled" [routerLink]="['/projects', project.id, 'edit']">Allot project</a>
-          } @else if (project.nextStage === 'TS_ORDER' && admin) {
+          } @else if (nextOrder(); as next) {
             <form
-              class="ts-order"
-              [formGroup]="tsOrder"
-              (submit)="$event.preventDefault(); submitTsOrder()"
+              class="order"
+              [formGroup]="order"
+              (submit)="$event.preventDefault(); submitOrder(next.kind)"
             >
               <div class="field">
-                <label for="orderNumber">TS order number *</label>
+                <label for="orderNumber">{{ next.name }} number *</label>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <input matInput id="orderNumber" formControlName="number" autocomplete="off" />
-                  <mat-error>Enter the TS order number, at most 100 characters.</mat-error>
+                  <mat-error>Enter the {{ next.name }} number, at most 100 characters.</mat-error>
                 </mat-form-field>
               </div>
               <div class="field">
-                <label for="orderDate">TS order date *</label>
+                <label for="orderDate">{{ next.name }} date *</label>
                 <app-date-field
                   inputId="orderDate"
                   formControlName="date"
@@ -115,12 +115,26 @@
                   [max]="today"
                 />
               </div>
-              <app-pdf-field label="TS order PDF *" [missing]="tsPdfMissing()" [(file)]="tsPdf" />
+              <div class="field wide">
+                <label for="orderName">Document name *</label>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <input matInput id="orderName" formControlName="name" autocomplete="off" />
+                  <mat-hint>The PDF gets this name in Google Drive.</mat-hint>
+                  <mat-error>Enter the document name, at most 200 characters.</mat-error>
+                </mat-form-field>
+              </div>
+              <app-pdf-field
+                [label]="next.name + ' PDF *'"
+                [missing]="orderPdfMissing() ? 'Choose the PDF of the ' + next.name + '.' : ''"
+                [(file)]="orderPdf"
+              />
               <button matButton="filled" type="submit" [disabled]="busy()">
                 {{ busy() ? 'Uploading...' : 'Submit' }}
               </button>
             </form>
-            <p class="warning">Once submitted, the engineer sees the TS order.</p>
+            <p class="warning">
+              Once submitted, the engineer and the officers of this area see the {{ next.name }}.
+            </p>
           } @else {
             <p>The admin submits this stage. There is nothing for you to do now.</p>
           }

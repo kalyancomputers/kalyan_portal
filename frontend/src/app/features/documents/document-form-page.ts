@@ -8,6 +8,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { errorMessage } from '../../core/errors/api-error';
+import { nameOf, suggestName } from '../../shared/document-name';
 import { PdfField } from '../../shared/pdf-field';
 import { Toast } from '../../shared/toast';
 import { Project } from '../projects/project.models';
@@ -76,7 +77,8 @@ import { ADDED_KINDS, CATEGORY_NAMES, DocumentKind, Documents } from './document
         <app-pdf-field
           label="PDF *"
           [missing]="tried() && !pdf() ? 'Choose the PDF.' : ''"
-          [(file)]="pdf"
+          [file]="pdf()"
+          (fileChange)="choosePdf($event)"
         />
         <div class="buttons">
           <a matButton="outlined" routerLink="/documents">Cancel</a>
@@ -119,6 +121,12 @@ export class DocumentFormPage {
 
   constructor() {
     void this.#loadProjects();
+  }
+
+  /** Suggests the name of the file as the name of the document. */
+  protected choosePdf(file: File | null): void {
+    this.pdf.set(file);
+    suggestName(this.form.controls.name, nameOf(file));
   }
 
   protected async save(): Promise<void> {

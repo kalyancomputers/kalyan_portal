@@ -6,8 +6,10 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Answers like Google Drive, on this computer only. Tests never reach the real one. */
@@ -19,6 +21,8 @@ final class FakeGoogleDrive {
     static final String UPLOAD_KEY = "test-drive-upload-key";
 
     final Map<String, byte[]> files = new ConcurrentHashMap<>();
+    /** The names of all uploads, as Google Drive got them. */
+    final List<String> names = new CopyOnWriteArrayList<>();
     volatile boolean loginEnded;
     volatile boolean full;
     /** Accepts the access token only after a new one was fetched. */
@@ -44,6 +48,7 @@ final class FakeGoogleDrive {
 
     void reset() {
         files.clear();
+        names.clear();
         loginEnded = false;
         full = false;
         accessTokenRejected = false;
@@ -77,6 +82,7 @@ final class FakeGoogleDrive {
                 || !("Bearer " + ACCESS_TOKEN).equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
             send(exchange, 401, "{\"error\":{\"errors\":[{\"reason\":\"authError\"}]}}");
         } else if (path.equals("/upload/drive/v3/files")) {
+            names.add(new String(body, StandardCharsets.UTF_8).replaceAll(".*\"name\":\"([^\"]*)\".*", "$1"));
             exchange.getResponseHeaders().add("Location", url() + "/upload-session?upload_id=" + UPLOAD_KEY);
             send(exchange, 200, "");
         } else if (path.equals("/drive/v3/files")) {

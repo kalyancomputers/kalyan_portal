@@ -239,7 +239,7 @@ input::-ms-reveal {
   }
 
   &.COMPLETED,
-  &.RECEIVED {
+  &.DTP_ORDER {
     background: #dff3e6;
     color: #1f6b3a;
   }
@@ -249,7 +249,7 @@ input::-ms-reveal {
     color: #5b2f9c;
   }
 
-  &.COURIER {
+  &.DTP_SUBMITTED {
     background: #fdf3c4;
     color: #6e5500;
   }

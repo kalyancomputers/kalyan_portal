@@ -3,11 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ProjectStatus } from '../projects/project.models';
 
-export type DocumentKind = 'ALLOTMENT_ORDER' | 'TS_ORDER' | 'BILL' | 'DRAWING' | 'REPORT' | 'OTHER';
+export type DocumentKind =
+  'ALLOTMENT_ORDER' | 'TS_ORDER' | 'DTP_ORDER' | 'BILL' | 'DRAWING' | 'REPORT' | 'OTHER';
 
 export const CATEGORY_NAMES: Record<DocumentKind, string> = {
   ALLOTMENT_ORDER: 'Work Orders',
   TS_ORDER: 'TS Orders',
+  DTP_ORDER: 'DTP Orders',
   BILL: 'Bills',
   DRAWING: 'Drawings',
   REPORT: 'Reports',
@@ -17,11 +19,22 @@ export const CATEGORY_NAMES: Record<DocumentKind, string> = {
 /** Added on the Documents screen. The server shows them to the admin only. */
 export const ADDED_KINDS: DocumentKind[] = ['BILL', 'DRAWING', 'REPORT', 'OTHER'];
 
+/** Stages that are submitted together with a PDF. */
+export type OrderKind = 'TS_ORDER' | 'DTP_ORDER';
+
+export interface Order {
+  number: string;
+  date: string;
+  /** Also the name of the file in Google Drive. */
+  name: string;
+  file: File;
+}
+
 export interface ProjectDocument {
   id: number;
   kind: DocumentKind;
   name: string;
-  /** Only for a TS order. */
+  /** Only for TS and DTP orders. */
   orderNumber: string | null;
   fileName: string;
   sizeBytes: number;
@@ -83,14 +96,10 @@ export class Documents {
     await this.#upload(`/api/projects/${projectId}/allotment-order`, { name, file });
   }
 
-  /** Submits the stage "TS order uploaded" together with its PDF. */
-  async submitTsOrder(
-    projectId: number | string,
-    number: string,
-    date: string,
-    file: File,
-  ): Promise<void> {
-    await this.#upload(`/api/projects/${projectId}/ts-order`, { number, date, file });
+  /** Submits the stage of this order together with its PDF. */
+  async submitOrder(projectId: number | string, kind: OrderKind, order: Order): Promise<void> {
+    const path = kind === 'TS_ORDER' ? 'ts-order' : 'dtp-order';
+    await this.#upload(`/api/projects/${projectId}/${path}`, { ...order });
   }
 
   async readPdf(id: number): Promise<Uint8Array> {

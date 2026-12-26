@@ -1,8 +1,14 @@
 export type Stage =
-  'DATE_ALLOTTED' | 'SURVEY' | 'SOFT_COPY' | 'HARD_COPY' | 'TS_ORDER' | 'COURIER' | 'RECEIVED';
+  | 'DATE_ALLOTTED'
+  | 'SURVEY'
+  | 'SOFT_COPY'
+  | 'HARD_COPY'
+  | 'TS_ORDER'
+  | 'DTP_SUBMITTED'
+  | 'DTP_ORDER';
 
 export type ProjectStatus =
-  'PENDING' | 'ALLOTTED' | 'STARTED' | 'COMPLETED' | 'TS_UPLOADED' | 'COURIER' | 'RECEIVED';
+  'PENDING' | 'ALLOTTED' | 'STARTED' | 'COMPLETED' | 'TS_UPLOADED' | 'DTP_SUBMITTED' | 'DTP_ORDER';
 
 export const STAGE_NAMES: Record<Stage, string> = {
   DATE_ALLOTTED: 'Date allotted',
@@ -10,8 +16,8 @@ export const STAGE_NAMES: Record<Stage, string> = {
   SOFT_COPY: 'Soft copy submitted',
   HARD_COPY: 'Hard copy submitted',
   TS_ORDER: 'TS order uploaded',
-  COURIER: 'Sent by courier',
-  RECEIVED: 'Received',
+  DTP_SUBMITTED: 'DTP submitted',
+  DTP_ORDER: 'DTP order',
 };
 
 export const STATUS_NAMES: Record<ProjectStatus, string> = {
@@ -20,8 +26,8 @@ export const STATUS_NAMES: Record<ProjectStatus, string> = {
   STARTED: 'Started',
   COMPLETED: 'Completed',
   TS_UPLOADED: 'TS Uploaded',
-  COURIER: 'Courier',
-  RECEIVED: 'Received',
+  DTP_SUBMITTED: 'DTP Submitted',
+  DTP_ORDER: 'DTP Order',
 };
 
 export interface ProjectStage {

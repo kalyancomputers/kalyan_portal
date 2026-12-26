@@ -21,7 +21,7 @@ class Document {
     @Enumerated(EnumType.STRING)
     private DocumentKind kind;
     private String name;
-    /** Only for a TS order. */
+    /** Only for TS and DTP orders. */
     private String orderNumber;
     private String fileName;
     private long sizeBytes;

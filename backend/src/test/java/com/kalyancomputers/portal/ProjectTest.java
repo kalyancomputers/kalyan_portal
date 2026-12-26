@@ -52,13 +52,15 @@ class ProjectTest extends ProjectTestBase {
 
         assertThat(submit(url, engineer, "TS_ORDER", TODAY)).isEqualTo(403);
         assertThat(submit(url, admin, "TS_ORDER", TODAY)).isEqualTo(400);
-        assertThat(submit(url, admin, "COURIER", TODAY)).isEqualTo(409);
+        assertThat(submit(url, admin, "DTP_SUBMITTED", TODAY)).isEqualTo(409);
         jdbc.update("insert into project_stages (project_id, stage, done_on, submitted_by, submitted_at)"
                 + " values (?, 'TS_ORDER', ?, ?, now())", idOf(url), START.plusDays(8), engineerId);
-        assertThat(submit(url, engineer, "COURIER", TODAY)).isEqualTo(403);
-        assertThat(submit(url, admin, "COURIER", TODAY)).isEqualTo(204);
-        assertThat(submit(url, admin, "RECEIVED", TODAY)).isEqualTo(204);
-        assertThat(read(url, engineer)).contains("\"status\":\"RECEIVED\"");
+        assertThat(submit(url, engineer, "DTP_SUBMITTED", TODAY)).isEqualTo(403);
+        assertThat(submit(url, admin, "DTP_SUBMITTED", TODAY)).isEqualTo(204);
+        assertThat(read(url, engineer)).contains("\"status\":\"DTP_SUBMITTED\"");
+        // It needs its PDF, see DocumentTest
+        assertThat(submit(url, engineer, "DTP_ORDER", TODAY)).isEqualTo(403);
+        assertThat(submit(url, admin, "DTP_ORDER", TODAY)).isEqualTo(400);
     }
 
     @Test

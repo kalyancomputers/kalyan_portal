@@ -7,8 +7,8 @@ public enum Stage {
     SOFT_COPY("Soft copy submitted", true),
     HARD_COPY("Hard copy submitted", true),
     TS_ORDER("TS order uploaded", false),
-    COURIER("Sent by courier", false),
-    RECEIVED("Received", false);
+    DTP_SUBMITTED("DTP submitted", false),
+    DTP_ORDER("DTP order", false);
 
     private final String label;
     private final boolean forEngineer;
@@ -27,8 +27,8 @@ public enum Stage {
         return forEngineer;
     }
 
-    /** Allotment needs an engineer and the TS order needs its PDF, so a date alone is not enough for them. */
+    /** Allotment needs an engineer and the two orders need their PDFs, so a date alone is not enough for them. */
     boolean needsOnlyADate() {
-        return this != DATE_ALLOTTED && this != TS_ORDER;
+        return this != DATE_ALLOTTED && this != TS_ORDER && this != DTP_ORDER;
     }
 }

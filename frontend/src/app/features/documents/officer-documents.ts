@@ -7,7 +7,7 @@ import { NamedArea } from '../people/people.models';
 import { STATUS_NAMES } from '../projects/project.models';
 import { DocumentWithProject } from './documents';
 
-/** The start page of an officer: the allotment and TS orders of the own areas, chosen by the server. */
+/** The start page of an officer: the allotment, TS and DTP orders of the own areas, chosen by the server. */
 @Component({
   selector: 'app-officer-documents',
   imports: [MatButtonModule, RouterLink],

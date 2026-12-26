@@ -105,12 +105,13 @@ $later: #dbe2ec;
   }
 }
 
-.ts-order {
+.order {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
   gap: 0.75rem;
   margin-top: 0.5rem;
 
+  .wide,
   app-pdf-field {
     grid-column: 1 / -1;
   }

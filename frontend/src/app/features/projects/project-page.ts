@@ -12,6 +12,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { errorMessage } from '../../core/errors/api-error';
 import { Confirm } from '../../shared/confirm-dialog';
 import { DateField } from '../../shared/date-field';
+import { suggestName } from '../../shared/document-name';
 import { PdfField } from '../../shared/pdf-field';
 import { todayInIndia } from '../../shared/portal-date-adapter';
 import { Toast } from '../../shared/toast';
@@ -19,10 +20,16 @@ import {
   ADDED_KINDS,
   CATEGORY_NAMES,
   Documents,
+  OrderKind,
   ProjectDocument,
   isCurrent,
 } from '../documents/documents';
 import { Project, STAGE_NAMES, STATUS_NAMES, Stage } from './project.models';
+
+const ORDERS: Record<OrderKind, { name: string; prefix: string }> = {
+  TS_ORDER: { name: 'TS order', prefix: 'TS_' },
+  DTP_ORDER: { name: 'DTP order', prefix: 'DTP_' },
+};
 
 /** Progress and timeline of one project. The admin can also correct submitted stages here. */
 @Component({
@@ -60,11 +67,16 @@ export class ProjectPage {
   protected readonly project = signal<Project | undefined>(undefined);
   protected readonly documents = signal<ProjectDocument[]>([]);
   protected readonly documentsError = signal('');
-  protected readonly tsPdf = signal<File | null>(null);
-  readonly #tsOrderTried = signal(false);
-  protected readonly tsPdfMissing = computed(() =>
-    this.#tsOrderTried() && !this.tsPdf() ? 'Choose the PDF of the TS order.' : '',
-  );
+  protected readonly orderPdf = signal<File | null>(null);
+  readonly #orderTried = signal(false);
+  protected readonly orderPdfMissing = computed(() => this.#orderTried() && !this.orderPdf());
+  /** Set when the next stage is an order, which only the admin submits. */
+  protected readonly nextOrder = computed(() => {
+    const kind = this.project()?.nextStage;
+    return this.admin && (kind === 'TS_ORDER' || kind === 'DTP_ORDER')
+      ? { kind, ...ORDERS[kind] }
+      : undefined;
+  });
   protected readonly busy = signal(false);
   protected readonly loadError = signal('');
   protected readonly correctionError = signal('');
@@ -87,9 +99,10 @@ export class ProjectPage {
   });
 
   protected readonly doneOn = inject(NonNullableFormBuilder).control('', Validators.required);
-  protected readonly tsOrder = inject(NonNullableFormBuilder).group({
+  protected readonly order = inject(NonNullableFormBuilder).group({
     number: ['', [Validators.required, Validators.maxLength(100), Validators.pattern(/\S/)]],
     date: ['', Validators.required],
+    name: ['', [Validators.required, Validators.maxLength(200), Validators.pattern(/\S/)]],
   });
   protected readonly correction = inject(NonNullableFormBuilder).group({
     stage: '' as Stage | '',
@@ -103,8 +116,12 @@ export class ProjectPage {
 
   /** The names of the submitted stages after this one. They are removed when moving back to it. */
   protected namesAfter(stage: Stage): string[] {
+    return this.#stagesAfter(stage).map((later) => STAGE_NAMES[later]);
+  }
+
+  #stagesAfter(stage: Stage): Stage[] {
     const done = this.done().map((entry) => entry.stage);
-    return done.slice(done.indexOf(stage) + 1).map((later) => STAGE_NAMES[later]);
+    return done.slice(done.indexOf(stage) + 1);
   }
 
   protected over(days: number | null, expected: number | null): number {
@@ -123,17 +140,17 @@ export class ProjectPage {
     );
   }
 
-  protected submitTsOrder(): Promise<void> {
-    const pdf = this.tsPdf();
-    this.#tsOrderTried.set(true);
-    if (this.tsOrder.invalid || !pdf) {
-      this.tsOrder.markAllAsTouched();
+  protected submitOrder(kind: OrderKind): Promise<void> {
+    const file = this.orderPdf();
+    this.#orderTried.set(true);
+    if (this.order.invalid || !file) {
+      this.order.markAllAsTouched();
       return Promise.resolve();
     }
-    const { number, date } = this.tsOrder.getRawValue();
+    const order = { ...this.order.getRawValue(), file };
     return this.#run(
-      () => this.#documents.submitTsOrder(this.#id, number, date, pdf),
-      'TS order uploaded.',
+      () => this.#documents.submitOrder(this.#id, kind, order),
+      `${ORDERS[kind].name} uploaded.`,
     );
   }
 
@@ -167,7 +184,7 @@ export class ProjectPage {
     return this.#moveBack(
       stage,
       `Move back to "${STAGE_NAMES[stage]}"?`,
-      `${removed.join(', ')} will be removed and must be submitted again.${this.#replacedText(['TS_ORDER'])}`,
+      `${removed.join(', ')} will be removed and must be submitted again.${this.#replacedText(this.#stagesAfter(stage))}`,
       `Moved back to "${STAGE_NAMES[stage]}".`,
     );
   }
@@ -182,12 +199,12 @@ export class ProjectPage {
   }
 
   /** Names the current PDFs of these kinds, because moving back marks them as replaced. */
-  #replacedText(kinds: ProjectDocument['kind'][]): string {
+  #replacedText(kinds: string[]): string {
     const names = this.documents()
       .filter((document) => !document.replacedAt && kinds.includes(document.kind))
       .map((document) => `${document.name} ${document.orderNumber ?? ''}`.trim());
     return names.length > 0
-      ? ` The PDF "${names.join('", "')}" will be marked as replaced. Only the admin can still see it.`
+      ? ` These PDFs will be marked as replaced, and only the admin can still see them: ${names.join(', ')}.`
       : '';
   }
 
@@ -221,9 +238,9 @@ export class ProjectPage {
     try {
       await action();
       this.doneOn.reset();
-      this.tsOrder.reset();
-      this.tsPdf.set(null);
-      this.#tsOrderTried.set(false);
+      this.order.reset();
+      this.orderPdf.set(null);
+      this.#orderTried.set(false);
       this.correction.reset();
       this.#toast.success(success);
       await this.#load();
@@ -238,6 +255,10 @@ export class ProjectPage {
     this.loadError.set('');
     try {
       this.project.set(await firstValueFrom(this.#http.get<Project>(this.#url)));
+      const next = this.nextOrder();
+      if (next) {
+        suggestName(this.order.controls.name, next.prefix + this.project()!.name);
+      }
     } catch (error) {
       this.loadError.set(errorMessage(error));
       return;
