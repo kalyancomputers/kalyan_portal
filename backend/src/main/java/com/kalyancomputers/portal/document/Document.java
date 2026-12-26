@@ -29,6 +29,7 @@ class Document {
     private Long uploadedBy;
     private Instant uploadedAt;
     private Instant replacedAt;
+    private Instant removedAt;
 
     protected Document() {
     }
@@ -50,8 +51,13 @@ class Document {
         this.replacedAt = now;
     }
 
-    boolean isReplaced() {
-        return replacedAt != null;
+    void markRemoved(Instant now) {
+        this.removedAt = now;
+    }
+
+    /** Neither replaced nor removed. */
+    boolean isCurrent() {
+        return replacedAt == null && removedAt == null;
     }
 
     Long getId() {
@@ -92,5 +98,9 @@ class Document {
 
     Instant getReplacedAt() {
         return replacedAt;
+    }
+
+    Instant getRemovedAt() {
+        return removedAt;
     }
 }

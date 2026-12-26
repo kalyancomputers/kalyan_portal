@@ -24,10 +24,10 @@ interface Page {
 }
 
 /**
- * Shows a PDF for viewing only: <app-pdf-viewer [content]="bytes" />
- * The pages are drawn as pictures, so there is no download or print button and no text to copy. While it is open,
+ * Shows a PDF: <app-pdf-viewer [content]="bytes" />
+ * The pages are drawn as pictures, so there is no print button and no text to copy. While it is open,
  * right click, Ctrl+S and Ctrl+P do nothing, and a printed page is empty (styles.scss).
- * This keeps normal users from copying. It cannot stop screenshots or experts: the server decides who gets a PDF.
+ * The page around it can offer a download (DocumentPage). The server decides who gets a PDF.
  */
 @Component({
   selector: 'app-pdf-viewer',
@@ -44,7 +44,7 @@ interface Page {
       <div class="bar">
         <span class="muted">
           @if (pages().length > 0) {
-            {{ pages().length }} {{ pages().length === 1 ? 'page' : 'pages' }} · View only
+            {{ pages().length }} {{ pages().length === 1 ? 'page' : 'pages' }}
           } @else {
             Loading the PDF...
           }

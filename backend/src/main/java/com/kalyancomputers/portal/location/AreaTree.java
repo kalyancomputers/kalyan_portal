@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 
 /** All places as they are now, for other modules. */
@@ -49,6 +50,16 @@ public class AreaTree {
                     "A chosen area no longer exists. Reload the page and choose again.");
         }
         return result;
+    }
+
+    /** The IDs of all talukas that these areas cover. */
+    public Set<Long> talukasIn(Collection<NamedArea> areas) {
+        Set<AreaRef> chosen = areas.stream().map(NamedArea::ref).collect(Collectors.toSet());
+        return talukas().values().stream()
+                .filter(path -> chosen.contains(new AreaRef(AreaLevel.DIVISION, path.divisionId()))
+                        || chosen.contains(new AreaRef(AreaLevel.SUB_DIVISION, path.subDivisionId()))
+                        || chosen.contains(new AreaRef(AreaLevel.TALUKA, path.talukaId())))
+                .map(TalukaPath::talukaId).collect(Collectors.toSet());
     }
 
     /** Every taluka by its ID. */

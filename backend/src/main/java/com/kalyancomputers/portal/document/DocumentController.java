@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,13 +20,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Engineers view, only the admin uploads. Officers get their own access in step 8b. */
+/** Everyone views what DocumentService allows them. Only the admin uploads and deletes. */
 @RestController
 @RequestMapping("/api")
 @PreAuthorize("hasRole('ADMIN')")
 class DocumentController {
 
     private static final String ADMIN_OR_ENGINEER = "hasAnyRole('ADMIN', 'ENGINEER')";
+    private static final String EVERY_ROLE = "hasAnyRole('ADMIN', 'ENGINEER', 'OFFICER')";
 
     private final DocumentService service;
 
@@ -39,8 +41,32 @@ class DocumentController {
         return service.findByProject(projectId, user);
     }
 
+    @GetMapping("/documents")
+    @PreAuthorize(EVERY_ROLE)
+    List<DocumentWithProject> findAll(@AuthenticationPrincipal CurrentUser user) {
+        return service.findAll(user);
+    }
+
+    @GetMapping("/documents/{id}")
+    @PreAuthorize(EVERY_ROLE)
+    DocumentWithProject findOne(@PathVariable Long id, @AuthenticationPrincipal CurrentUser user) {
+        return service.findOne(id, user);
+    }
+
+    @PostMapping("/documents")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void add(@Valid @ModelAttribute NewDocumentRequest request, @AuthenticationPrincipal CurrentUser admin) {
+        service.add(request, admin);
+    }
+
+    @DeleteMapping("/documents/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void remove(@PathVariable Long id, @AuthenticationPrincipal CurrentUser admin) {
+        service.remove(id, admin);
+    }
+
     @GetMapping("/documents/{id}/pdf")
-    @PreAuthorize(ADMIN_OR_ENGINEER)
+    @PreAuthorize(EVERY_ROLE)
     ResponseEntity<byte[]> read(@PathVariable Long id, @AuthenticationPrincipal CurrentUser user) {
         DocumentService.Pdf pdf = service.read(id, user);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)

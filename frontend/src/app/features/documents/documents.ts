@@ -1,24 +1,76 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { ProjectStatus } from '../projects/project.models';
+
+export type DocumentKind = 'ALLOTMENT_ORDER' | 'TS_ORDER' | 'BILL' | 'DRAWING' | 'REPORT' | 'OTHER';
+
+export const CATEGORY_NAMES: Record<DocumentKind, string> = {
+  ALLOTMENT_ORDER: 'Work Orders',
+  TS_ORDER: 'TS Orders',
+  BILL: 'Bills',
+  DRAWING: 'Drawings',
+  REPORT: 'Reports',
+  OTHER: 'Other',
+};
+
+/** Added on the Documents screen. The server shows them to the admin only. */
+export const ADDED_KINDS: DocumentKind[] = ['BILL', 'DRAWING', 'REPORT', 'OTHER'];
 
 export interface ProjectDocument {
   id: number;
-  kind: 'ALLOTMENT_ORDER' | 'TS_ORDER';
+  kind: DocumentKind;
   name: string;
   /** Only for a TS order. */
   orderNumber: string | null;
   fileName: string;
   sizeBytes: number;
   uploadedAt: string;
-  /** Empty for a current document. The server sends replaced ones to the admin only. */
+  /** Both are empty for a current document. The server sends the others to the admin only. */
   replacedAt: string | null;
+  removedAt: string | null;
+}
+
+export interface DocumentWithProject {
+  document: ProjectDocument;
+  project: {
+    id: number;
+    code: string;
+    name: string;
+    division: string;
+    subDivision: string;
+    taluka: string;
+    status: ProjectStatus;
+    archived: boolean;
+  };
+}
+
+export function isCurrent(document: ProjectDocument): boolean {
+  return !document.replacedAt && !document.removedAt;
 }
 
 /** The PDFs of projects. The server checks for every call what the user may see. */
 @Injectable({ providedIn: 'root' })
 export class Documents {
   readonly #http = inject(HttpClient);
+
+  /** The newest first. */
+  findAll(): Promise<DocumentWithProject[]> {
+    return firstValueFrom(this.#http.get<DocumentWithProject[]>('/api/documents'));
+  }
+
+  findOne(id: number | string): Promise<DocumentWithProject> {
+    return firstValueFrom(this.#http.get<DocumentWithProject>(`/api/documents/${id}`));
+  }
+
+  async add(projectId: string, kind: DocumentKind, name: string, file: File): Promise<void> {
+    await this.#upload('/api/documents', { projectId, kind, name, file });
+  }
+
+  /** The PDF is kept, but only the admin can still see it. */
+  async remove(id: number): Promise<void> {
+    await firstValueFrom(this.#http.delete(`/api/documents/${id}`));
+  }
 
   findByProject(projectId: number | string): Promise<ProjectDocument[]> {
     return firstValueFrom(

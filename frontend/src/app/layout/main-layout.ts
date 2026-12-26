@@ -19,8 +19,10 @@ interface MenuEntry {
 
 /** Add an entry when its screen is finished. The server decides what each role can really do. */
 const MENU: MenuEntry[] = [
-  { label: 'Dashboard', path: '/', roles: ['ADMIN', 'OFFICER'] },
+  { label: 'Dashboard', path: '/', roles: ['ADMIN'] },
+  { label: 'Documents', path: '/', roles: ['OFFICER'] },
   { label: 'Projects', path: '/projects', roles: ['ADMIN'] },
+  { label: 'Documents', path: '/documents', roles: ['ADMIN'] },
   { label: 'My projects', path: '/projects', roles: ['ENGINEER'] },
   { label: 'Engineers & Staff', path: '/engineers', roles: ['ADMIN'] },
   { label: 'Divisions & Talukas', path: '/locations', roles: ['ADMIN'] },

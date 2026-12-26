@@ -27,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Engineers and officers. Every method takes the role, so an ID of another role, or of an admin, is not found. */
 @Service
 @Transactional
-class PersonService {
+public class PersonService {
 
     private static final Logger log = LoggerFactory.getLogger(PersonService.class);
 
@@ -63,8 +63,9 @@ class PersonService {
                 .toList();
     }
 
+    /** The areas of an officer, as they are now. Each covers everything under it. */
     @Transactional(readOnly = true)
-    List<NamedArea> findAreas(Long officerId) {
+    public List<NamedArea> findAreas(Long officerId) {
         return areaService.loadTree().resolve(currentAreas(officerId));
     }
 

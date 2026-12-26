@@ -1,6 +1,7 @@
 package com.kalyancomputers.portal.project;
 
 import static java.util.Comparator.comparing;
+import static java.util.stream.Collectors.counting;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toMap;
@@ -11,7 +12,9 @@ import com.kalyancomputers.portal.common.audit.AuditService;
 import com.kalyancomputers.portal.common.exception.ApiException;
 import com.kalyancomputers.portal.common.security.CurrentUser;
 import com.kalyancomputers.portal.location.AreaService;
+import com.kalyancomputers.portal.location.AreaTree;
 import com.kalyancomputers.portal.location.TalukaPath;
+import com.kalyancomputers.portal.user.PersonService;
 import com.kalyancomputers.portal.user.Role;
 import com.kalyancomputers.portal.user.User;
 import com.kalyancomputers.portal.user.UserRepository;
@@ -24,6 +27,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -47,17 +51,20 @@ public class ProjectService {
     private final StageTimelineRepository timelines;
     private final ProjectDocuments documents;
     private final UserRepository users;
+    private final PersonService people;
     private final AreaService areas;
     private final AuditService audit;
     private final Clock clock;
 
     ProjectService(ProjectRepository projects, ProjectStageRepository stages, StageTimelineRepository timelines,
-            ProjectDocuments documents, UserRepository users, AreaService areas, AuditService audit, Clock clock) {
+            ProjectDocuments documents, UserRepository users, PersonService people,
+            AreaService areas, AuditService audit, Clock clock) {
         this.projects = projects;
         this.stages = stages;
         this.timelines = timelines;
         this.documents = documents;
         this.users = users;
+        this.people = people;
         this.areas = areas;
         this.audit = audit;
         this.clock = clock;
@@ -128,10 +135,20 @@ public class ProjectService {
         submit(project, stage, request.doneOn(), findDoneBefore(stage, id), user);
     }
 
-    /** Empty when it does not exist or this user may not see it. */
+    /** For documents: also answers for officers, who cannot use the project screens. Empty when not allowed. */
     @Transactional(readOnly = true)
-    public Optional<ProjectRef> findVisible(Long id, CurrentUser user) {
-        return projects.findById(id).filter(project -> maySee(project, user)).map(ProjectRef::of);
+    public Optional<ProjectSummary> findForDocuments(Long id, CurrentUser user) {
+        return summarize(projects.findById(id).stream(), user).stream().findFirst();
+    }
+
+    /** For documents: every project whose documents this user may see. */
+    @Transactional(readOnly = true)
+    public List<ProjectSummary> findAllForDocuments(CurrentUser user) {
+        return summarize(projects.findAllByOrderByCode().stream(), user);
+    }
+
+    public ProjectRef checkNotArchived(Long id, CurrentUser admin) {
+        return ProjectRef.of(findForChange(id, admin));
     }
 
     public ProjectRef checkAllotted(Long id, CurrentUser admin) {
@@ -253,6 +270,25 @@ public class ProjectService {
                 .toList();
     }
 
+    private List<ProjectSummary> summarize(Stream<Project> found, CurrentUser user) {
+        AreaTree tree = areas.loadTree();
+        // Read now and not at the login, so that a changed area counts at once
+        Set<Long> officerTalukas = user.role() == Role.OFFICER
+                ? tree.talukasIn(people.findAreas(user.id())) : Set.of();
+        List<Project> visible = found.filter(project -> maySee(project, user)
+                || (!project.isArchived() && officerTalukas.contains(project.getTalukaId()))).toList();
+        Map<Long, Long> stagesDone = stages.findByProjectIdIn(visible.stream().map(Project::getId).toList()).stream()
+                .collect(groupingBy(ProjectStage::getProjectId, counting()));
+        Map<Long, TalukaPath> talukas = tree.talukas();
+        return visible.stream().map(project -> {
+            TalukaPath place = talukas.get(project.getTalukaId());
+            return new ProjectSummary(project.getId(), project.getCode(), project.getName(), place.division(),
+                    place.subDivision(), place.taluka(),
+                    ProjectStatus.afterStages(stagesDone.getOrDefault(project.getId(), 0L).intValue()),
+                    project.isArchived());
+        }).toList();
+    }
+
     private void allotIfGiven(Project project, ProjectRequest request, CurrentUser admin) {
         if (request.allottedOn() == null && request.engineerId() == null) {
             return;
@@ -352,6 +388,7 @@ public class ProjectService {
         }
     }
 
+    /** For the project screens. Officers have none. */
     private static boolean maySee(Project project, CurrentUser user) {
         return isAdmin(user) || (!project.isArchived() && Objects.equals(project.getEngineerId(), user.id()));
     }

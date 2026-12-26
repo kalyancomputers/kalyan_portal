@@ -134,20 +134,25 @@
         }
         <ul class="documents">
           @for (document of documents(); track document.id) {
-            <li [class.replaced]="document.replacedAt">
+            <li [class.replaced]="!isCurrent(document)">
               <div>
                 <b>{{ document.name }} {{ document.orderNumber }}</b>
-                @if (document.replacedAt) {
+                @if (document.removedAt) {
+                  <span class="chip">Deleted</span>
+                } @else if (document.replacedAt) {
                   <span class="chip">Replaced</span>
                 }
                 <div class="muted">
+                  @if (addedKinds.includes(document.kind)) {
+                    {{ categoryNames[document.kind] }}, only for the admin ·
+                  }
                   {{ document.fileName }} · {{ document.uploadedAt | date: 'dd MMM yyyy' }}
                 </div>
               </div>
               <a
                 matButton="outlined"
                 [attr.aria-label]="'View ' + document.name + ' ' + (document.orderNumber ?? '')"
-                [routerLink]="['/projects', project.id, 'documents', document.id]"
+                [routerLink]="['/documents', document.id]"
               >
                 View
               </a>

@@ -39,7 +39,8 @@ class DocumentTest extends ProjectTestBase {
         assertThat(upload(own, engineer, PDF)).isEqualTo(403);
         assertThat(tsOrder(own, engineer, "TS/1", TODAY, PDF).getStatus()).isEqualTo(403);
         assertThat(status(get(own + "/documents"), officer)).isEqualTo(403);
-        assertThat(status(get(pdfOf(own)), officer)).isEqualTo(403);
+        // This officer has no areas
+        assertThat(status(get(pdfOf(own)), officer)).isEqualTo(404);
         assertThat(status(get(pdfOf(own)), new Login("", null))).isEqualTo(401);
 
         // Archived, so gone for the engineer
@@ -47,6 +48,84 @@ class DocumentTest extends ProjectTestBase {
         assertThat(status(get(pdfOf(own)), engineer)).isEqualTo(404);
         assertThat(status(get(pdfOf(own)), admin)).isEqualTo(200);
         assertThat(upload(own, admin, PDF)).isEqualTo(409);
+    }
+
+    @Test
+    void officerSeesOnlyOrdersOfOwnAreas() throws Exception {
+        long sub = jdbc.queryForObject("select sub_division_id from talukas where id = ?", Long.class, talukaId);
+        long division = jdbc.queryForObject("select division_id from sub_divisions where id = ?", Long.class, sub);
+        long otherTaluka = insert("talukas",
+                "insert into talukas (sub_division_id, name) values (" + sub + ", 'Vasad')");
+        long officerId = addUser("officer1", "OFFICER");
+        Login officer = loginFrom(login("officer1", PASSWORD));
+        String url = create("Secret road", engineerId);
+        upload(url, admin, OTHER_PDF);
+        String replaced = pdfOf(url);
+        upload(url, admin, PDF);
+        String pdf = pdfOf(url);
+
+        for (Map.Entry<String, Long> area : Map.of("division_id", division, "sub_division_id", sub, "taluka_id", talukaId)
+                .entrySet()) {
+            giveArea(officerId, area.getKey(), area.getValue());
+            assertThat(send(authorized(get(pdf), officer)).getContentAsByteArray()).as(area.getKey()).isEqualTo(PDF);
+            assertThat(read("/api/documents", officer)).contains("Allotment letter", "Secret road", "\"ALLOTTED\"")
+                    .doesNotContain("engineer");
+            assertThat(status(get(replaced), officer)).isEqualTo(404);
+            assertThat(status(get(pdf.replace("/pdf", "")), officer)).isEqualTo(200);
+        }
+        assertThat(json.readTree(read("/api/documents", officer)).size()).isEqualTo(1);
+        assertThat(status(get("/api/projects"), officer)).isEqualTo(403);
+        assertThat(status(get(url), officer)).isEqualTo(403);
+        assertThat(status(get(url + "/documents"), officer)).isEqualTo(403);
+
+        // The same login loses access at once when the area is changed
+        giveArea(officerId, "taluka_id", otherTaluka);
+        assertHidden(pdf, officer);
+        giveArea(officerId, "taluka_id", talukaId);
+        assertThat(status(body(put(url + "/archived"), Map.of("archived", true)), admin)).isEqualTo(204);
+        assertHidden(pdf, officer);
+    }
+
+    @Test
+    void addedDocumentsAreForTheAdminOnly() throws Exception {
+        String url = create("Road", engineerId);
+        giveArea(addUser("officer1", "OFFICER"), "taluka_id", talukaId);
+        Login officer = loginFrom(login("officer1", PASSWORD));
+
+        for (String kind : new String[] {"BILL", "DRAWING", "REPORT", "OTHER"}) {
+            assertThat(add(url, admin, kind)).as(kind).isEqualTo(204);
+            String pdf = pdfOf(url);
+            assertThat(send(authorized(get(pdf), admin)).getContentAsByteArray()).isEqualTo(PDF);
+            assertHidden(pdf, engineer);
+            assertHidden(pdf, officer);
+        }
+        assertThat(read(url + "/documents", engineer)).isEqualTo("[]");
+        assertThat(read(url + "/documents", admin)).contains("BILL", "DRAWING", "REPORT", "OTHER");
+
+        String pdf = pdfOf(url);
+        String address = pdf.replace("/pdf", "");
+        for (Login other : new Login[] {engineer, officer}) {
+            assertThat(add(url, other, "BILL")).isEqualTo(403);
+            assertThat(status(delete(address), other)).isEqualTo(403);
+        }
+
+        // Deleting hides it and keeps the PDF
+        assertThat(status(delete(address), admin)).isEqualTo(204);
+        assertThat(status(delete(address), admin)).isEqualTo(409);
+        assertThat(status(get(pdf), admin)).isEqualTo(200);
+        assertThat(read(address, admin)).doesNotContain("\"removedAt\":null");
+        assertThat(drive.files).hasSize(4);
+        assertThat(auditEvents()).contains("DOCUMENT_REMOVED");
+
+        // Orders are added and kept with their stage only
+        assertThat(add(url, admin, "TS_ORDER")).isEqualTo(400);
+        upload(url, admin, PDF);
+        assertThat(status(delete(pdfOf(url).replace("/pdf", "")), admin)).isEqualTo(409);
+        moveBack(url, Map.of("reason", "not allotted yet"));
+        assertThat(jdbc.queryForObject("select count(*) from documents where replaced_at is not null", Long.class))
+                .isEqualTo(1);
+        assertThat(status(body(put(url + "/archived"), Map.of("archived", true)), admin)).isEqualTo(204);
+        assertThat(add(url, admin, "BILL")).isEqualTo(409);
     }
 
     @Test
@@ -148,6 +227,27 @@ class DocumentTest extends ProjectTestBase {
         assertThat(allLogs()).contains("Google Drive login refused: 400 invalid_grant", "DOCUMENT_UPLOADED")
                 .doesNotContain(FakeGoogleDrive.CLIENT_SECRET, FakeGoogleDrive.REFRESH_TOKEN,
                         FakeGoogleDrive.ACCESS_TOKEN, FakeGoogleDrive.UPLOAD_KEY, "%PDF");
+    }
+
+    /** Neither listed nor opened by its address, and nothing tells that it exists. */
+    private void assertHidden(String pdf, Login login) throws Exception {
+        assertThat(read("/api/documents", login)).isEqualTo("[]");
+        assertThat(status(get(pdf), login)).isEqualTo(404);
+        assertThat(status(get(pdf.replace("/pdf", "")), login)).isEqualTo(404);
+        assertThat(read(pdf, login)).contains("This document does not exist or you may not see it.");
+    }
+
+    /** Replaces all areas of the officer by this one. */
+    private void giveArea(long officerId, String column, long areaId) {
+        jdbc.update("delete from officer_areas where user_id = ?", officerId);
+        jdbc.update("insert into officer_areas (user_id, " + column + ") values (?, ?)", officerId, areaId);
+    }
+
+    private int add(String projectUrl, Login login, String kind) throws Exception {
+        return status(multipart("/api/documents")
+                .file(new MockMultipartFile("file", "file.pdf", "application/pdf", PDF))
+                .param("projectId", String.valueOf(idOf(projectUrl))).param("kind", kind)
+                .param("name", "Private " + kind), login);
     }
 
     private void submitUntilHardCopy(String url) throws Exception {

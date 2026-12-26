@@ -15,7 +15,13 @@ import { DateField } from '../../shared/date-field';
 import { PdfField } from '../../shared/pdf-field';
 import { todayInIndia } from '../../shared/portal-date-adapter';
 import { Toast } from '../../shared/toast';
-import { Documents, ProjectDocument } from '../documents/documents';
+import {
+  ADDED_KINDS,
+  CATEGORY_NAMES,
+  Documents,
+  ProjectDocument,
+  isCurrent,
+} from '../documents/documents';
 import { Project, STAGE_NAMES, STATUS_NAMES, Stage } from './project.models';
 
 /** Progress and timeline of one project. The admin can also correct submitted stages here. */
@@ -46,6 +52,9 @@ export class ProjectPage {
   protected readonly admin = inject(AuthService).user()?.role === 'ADMIN';
   protected readonly stageNames = STAGE_NAMES;
   protected readonly statusNames = STATUS_NAMES;
+  protected readonly categoryNames = CATEGORY_NAMES;
+  protected readonly addedKinds = ADDED_KINDS;
+  protected readonly isCurrent = isCurrent;
   protected readonly today = todayInIndia();
 
   protected readonly project = signal<Project | undefined>(undefined);

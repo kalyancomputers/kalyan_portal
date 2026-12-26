@@ -1,6 +1,6 @@
 package com.kalyancomputers.portal.project;
 
-enum ProjectStatus {
+public enum ProjectStatus {
     PENDING, ALLOTTED, STARTED, COMPLETED, TS_UPLOADED, COURIER, RECEIVED;
 
     static ProjectStatus afterStages(int submitted) {

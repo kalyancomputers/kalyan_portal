@@ -1,38 +1,21 @@
-import { httpResource } from '@angular/common/http';
 import { Component, inject } from '@angular/core';
 import { AuthService } from '../../core/auth/auth.service';
-import { errorMessage } from '../../core/errors/api-error';
-import { NamedArea } from '../people/people.models';
+import { OfficerDocuments } from '../documents/officer-documents';
 
-/** Placeholder until the dashboard and the officers' documents are built. */
+/** Officers start on their documents. For the admin a placeholder until the dashboard is built. */
 @Component({
   selector: 'app-home-page',
+  imports: [OfficerDocuments],
   template: `
-    <h1 class="page-title">Dashboard</h1>
-    <p class="page-subtitle">Welcome, {{ user()?.fullName }}</p>
     @if (user()?.role === 'OFFICER') {
-      <div class="card">
-        <b>Your access</b>
-        @if (areas.error(); as error) {
-          <p class="form-error" role="alert">{{ message(error) }}</p>
-        } @else {
-          <ul>
-            @for (area of areas.value(); track area.level + area.id) {
-              <li>{{ area.label }}</li>
-            }
-          </ul>
-        }
-        Documents of these areas will appear here once that part of the portal is ready.
-      </div>
+      <app-officer-documents />
     } @else {
+      <h1 class="page-title">Dashboard</h1>
+      <p class="page-subtitle">Welcome, {{ user()?.fullName }}</p>
       <div class="card">The dashboard will appear here once that part of the portal is ready.</div>
     }
   `,
 })
 export class HomePage {
   protected readonly user = inject(AuthService).user;
-  protected readonly areas = httpResource<NamedArea[]>(() =>
-    this.user()?.role === 'OFFICER' ? '/api/my-areas' : undefined,
-  );
-  protected readonly message = errorMessage;
 }

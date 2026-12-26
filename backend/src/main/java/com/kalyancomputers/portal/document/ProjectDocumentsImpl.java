@@ -33,7 +33,7 @@ class ProjectDocumentsImpl implements ProjectDocuments {
     @Transactional(propagation = Propagation.MANDATORY)
     public void markReplaced(ProjectRef project, Set<Stage> stages, CurrentUser admin) {
         documents.findByProjectIdOrderById(project.id()).stream()
-                .filter(document -> !document.isReplaced() && stages.contains(document.getKind().stage()))
+                .filter(document -> document.isCurrent() && document.getKind().belongsToOneOf(stages))
                 .forEach(document -> {
                     document.markReplaced(clock.instant());
                     String detail = project.code() + " " + document.getKind() + " " + document.getName();

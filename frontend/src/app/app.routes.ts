@@ -26,7 +26,7 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        title: 'Dashboard - Kalyan Computers Portal',
+        title: 'Kalyan Computers Portal',
         canActivate: [dashboardGuard],
         loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
       },
@@ -58,9 +58,23 @@ export const routes: Routes = [
           import('./features/projects/project-form-page').then((m) => m.ProjectFormPage),
       },
       {
-        path: 'projects/:id/documents/:documentId',
+        path: 'documents',
+        title: 'Documents - Kalyan Computers Portal',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/documents/documents-page').then((m) => m.DocumentsPage),
+      },
+      {
+        path: 'documents/new',
+        title: 'Add document - Kalyan Computers Portal',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/documents/document-form-page').then((m) => m.DocumentFormPage),
+      },
+      {
+        // For every role. The server decides who may see the document
+        path: 'documents/:id',
         title: 'Document - Kalyan Computers Portal',
-        canActivate: [projectsGuard],
         loadComponent: () =>
           import('./features/documents/document-page').then((m) => m.DocumentPage),
       },

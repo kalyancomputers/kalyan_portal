@@ -9,6 +9,8 @@ interface DocumentRepository extends JpaRepository<Document, Long> {
 
     List<Document> findByProjectIdOrderById(Long projectId);
 
+    List<Document> findAllByOrderByIdDesc();
+
     boolean existsByProjectId(Long projectId);
 
     @Query("select distinct d.projectId from Document d")

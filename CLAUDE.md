@@ -23,9 +23,12 @@ Private internal app for an agency handling Roads & Buildings work. Not an offic
 - TS order can be uploaded by admin only after the hard copy is submitted. Number, date and PDF are all required; the date is the stage date.
 - The allotment PDF is optional and can be exchanged. It needs an allotted project.
 - PDFs are never deleted. An exchanged PDF, or one whose stage is removed by moving back, is marked as replaced and visible to the admin only. A project with documents cannot be deleted, only archived.
-- Uploads: at most 25 MB, and the content must be a PDF (`PdfCheck`). Engineers view current PDFs of their own projects only and never upload.
-- PDFs are shown inside the portal, in the same tab, with `<app-pdf-viewer>` (`shared/pdf-viewer.ts`, PDF.js), for viewing only: no download, print or right click, for every role. This only hinders copying; access is checked by the server.
-- An officer always has at least one area (division, sub division or taluka), when added and when edited. An area covers everything under it. Step 8 must filter every officer request on the server by these areas (`PersonService.findAreas`).
+- Uploads: at most 25 MB, and the content must be a PDF (`PdfCheck`). Only the admin uploads.
+- PDFs are shown inside the portal, in the same tab, with `<app-pdf-viewer>` (`shared/pdf-viewer.ts`, PDF.js), without print or right click. The document page has a Download button for every role, nowhere else. Who may see a document may download it; access is checked by the server.
+- The category decides who sees a document (`DocumentKind`), there is no other setting. Allotment and TS orders: the admin, the project's engineer and the officers of its area. Bills, Drawings, Reports and Other, added on the Documents screen: the admin only. Replaced, deleted and archived ones: the admin only.
+- `DocumentService` decides every access to a document, for lists, details and PDFs alike. What someone may not see answers "not found".
+- Delete is only for documents added on the Documents screen. It hides them; the PDF stays in Google Drive. Only PDF uploads, no Drive links as documents.
+- An officer always has at least one area (division, sub division or taluka), when added and when edited. An area covers everything under it. Every officer request is filtered on the server by the areas as they are now (`PersonService.findAreas`). Officers never see engineer names, dates or delays.
 - Engineers and officers get a temporary password made by the server. It is shown to the admin once, never logged, and must be changed at the first login. Setting someone inactive or resetting their password ends their logins.
 - Someone who has ever tried to sign in cannot be deleted, only set inactive.
 - Audit log for important operations. Validate all input. Use DTOs, not entities, in the API.
@@ -63,8 +66,8 @@ Private internal app for an agency handling Roads & Buildings work. Not an offic
 - DB user is `kc`, database `kalyan_portal`.
 
 ## Plan and status
-Done: project setup; step 1 (Flyway V1 `users`, `refresh_tokens`); step 2 (backend login, V2 `audit_log`, V3 login expiry, logging); step 3 (`--create-admin` and `--reset-admin-password` commands, run by the owner); step 4 (login screen, change password, home placeholder, browser error reports); step 5 (navy look, side menu, Divisions & Talukas, V4 locations); step 6 (Engineers & Staff, Government Officers with areas, temporary passwords, V5); step 7 (projects, progress, stage timelines, V6); step 8a (Google Drive, allotment order and TS order PDFs, V7).
-Next (each needs the owner's approval): 8b documents screen, other documents, officers' page filtered by areas; 9 Temporary links; 10 BOQ; 11 Dashboard and calendar.
+Done: project setup; step 1 (Flyway V1 `users`, `refresh_tokens`); step 2 (backend login, V2 `audit_log`, V3 login expiry, logging); step 3 (`--create-admin` and `--reset-admin-password` commands, run by the owner); step 4 (login screen, change password, home placeholder, browser error reports); step 5 (navy look, side menu, Divisions & Talukas, V4 locations); step 6 (Engineers & Staff, Government Officers with areas, temporary passwords, V5); step 7 (projects, progress, stage timelines, V6); step 8a (Google Drive, allotment order and TS order PDFs, V7); step 8b (Documents screen, other documents, officers' page, V8).
+Next (each needs the owner's approval): 9 Temporary links: the admin can create one for any current document, also for the admin-only categories, never for replaced or deleted ones; the Documents screen then gets "Share"; 10 BOQ; 11 Dashboard and calendar.
 
 Before real use: buy the domain, publish the Google app and connect again, because a login made in "Testing" ends after 7 days.
 
