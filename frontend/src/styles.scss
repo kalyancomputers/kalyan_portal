@@ -28,6 +28,11 @@ html {
       on-surface-variant: #5b6880,
     )
   );
+  @include mat.dialog-overrides(
+    (
+      container-shape: 8px,
+    )
+  );
   @include mat.button-overrides(
     (
       filled-container-shape: 6px,
@@ -136,4 +141,70 @@ input::-ms-reveal {
       outlined-state-layer-color: #a3271d,
     )
   );
+}
+
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.chip {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: 1rem;
+  background: #eceff5;
+  color: #4a5670;
+  font-weight: 600;
+
+  &.good {
+    background: #dff3e6;
+    color: #1f6b3a;
+  }
+}
+
+// A table that becomes one block per row on phones. Give each cell a data-label.
+.list {
+  width: 100%;
+  border-collapse: collapse;
+
+  th {
+    padding: 0.5rem;
+    color: var(--mat-sys-on-surface-variant);
+    font-weight: 600;
+    text-align: left;
+  }
+
+  td {
+    padding: 0.625rem 0.5rem;
+    border-top: 1px solid var(--portal-card-line);
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 48rem) {
+    thead {
+      display: none;
+    }
+
+    tr {
+      display: block;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--portal-card-line);
+
+      &:last-child {
+        border: 0;
+      }
+    }
+
+    td {
+      display: block;
+      padding: 0.25rem 0;
+      border: 0;
+
+      &[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        color: var(--mat-sys-on-surface-variant);
+        font-size: 0.75rem;
+      }
+    }
+  }
 }

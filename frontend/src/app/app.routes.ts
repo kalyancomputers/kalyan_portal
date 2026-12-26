@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { adminGuard } from './core/auth/admin.guard';
 import { loggedInGuard, loggedOutGuard, readyToWorkGuard } from './core/auth/auth.guards';
+import { ENGINEERS, OFFICERS } from './features/people/people.models';
 
 export const routes: Routes = [
   {
@@ -33,6 +34,20 @@ export const routes: Routes = [
         canActivate: [adminGuard],
         loadComponent: () =>
           import('./features/locations/locations-page').then((m) => m.LocationsPage),
+      },
+      {
+        path: 'engineers',
+        title: 'Engineers & Staff - Kalyan Computers Portal',
+        canActivate: [adminGuard],
+        data: { kind: ENGINEERS },
+        loadComponent: () => import('./features/people/people-page').then((m) => m.PeoplePage),
+      },
+      {
+        path: 'officers',
+        title: 'Government Officers - Kalyan Computers Portal',
+        canActivate: [adminGuard],
+        data: { kind: OFFICERS },
+        loadComponent: () => import('./features/people/people-page').then((m) => m.PeoplePage),
       },
     ],
   },

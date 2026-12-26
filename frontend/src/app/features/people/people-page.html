@@ -1,0 +1,90 @@
+<div class="heading">
+  <div>
+    <h1 class="page-title">{{ kind.title }}</h1>
+    <p class="page-subtitle">{{ kind.subtitle }}</p>
+  </div>
+  <button matButton="filled" (click)="edit()">+ {{ kind.addLabel }}</button>
+</div>
+
+@if (error()) {
+  <p class="form-error" role="alert">{{ error() }}</p>
+}
+
+@if (loaded()) {
+  <div class="card">
+    <table class="list">
+      <thead>
+        <tr>
+          <th>{{ kind.nameLabel }}</th>
+          <th>Username</th>
+          <th>Contact</th>
+          @if (kind.withAreas) {
+            <th>Access</th>
+          }
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (person of people(); track person.id) {
+          <tr>
+            <td>
+              <b>{{ person.fullName }}</b>
+              <div class="muted">{{ person.designation }}</div>
+            </td>
+            <td data-label="Username">{{ person.username }}</td>
+            <td data-label="Contact">
+              <div>{{ person.phone }}</div>
+              <div>{{ person.email }}</div>
+              @if (!person.phone && !person.email) {
+                —
+              }
+            </td>
+            @if (kind.withAreas) {
+              <td data-label="Access">
+                @for (area of person.areas; track area.level + area.id) {
+                  <div>{{ area.label }}</div>
+                }
+              </td>
+            }
+            <td data-label="Status">
+              <span class="chip" [class.good]="person.active">{{
+                person.active ? 'Active' : 'Inactive'
+              }}</span>
+              @if (person.active && person.mustChangePassword) {
+                <div class="muted">Temporary password</div>
+              }
+            </td>
+            <td class="actions">
+              <button
+                matButton="outlined"
+                [attr.aria-label]="'Edit ' + person.fullName"
+                (click)="edit(person)"
+              >
+                Edit
+              </button>
+              <button
+                matButton="outlined"
+                [attr.aria-label]="'More for ' + person.fullName"
+                [matMenuTriggerFor]="more"
+              >
+                More
+              </button>
+              <mat-menu #more="matMenu">
+                <button mat-menu-item (click)="resetPassword(person)">Reset password</button>
+                <button mat-menu-item (click)="setActive(person, !person.active)">
+                  {{ person.active ? 'Set inactive' : 'Set active' }}
+                </button>
+                <button mat-menu-item (click)="remove(person)">Delete</button>
+              </mat-menu>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td class="muted" [attr.colspan]="kind.withAreas ? 6 : 5">Nobody added yet.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

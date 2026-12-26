@@ -1,0 +1,80 @@
+<h2 mat-dialog-title>
+  {{ data.person ? 'Edit ' + data.person.fullName : data.kind.addLabel }}
+</h2>
+<mat-dialog-content>
+  <form class="form" id="person" [formGroup]="form" (ngSubmit)="save()">
+    <div class="columns">
+      <div class="field">
+        <label for="fullName">Full name *</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input matInput id="fullName" formControlName="fullName" autocomplete="off" />
+          <mat-error>Enter the full name.</mat-error>
+        </mat-form-field>
+      </div>
+      <div class="field">
+        <label for="username">Username *</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input
+            matInput
+            id="username"
+            formControlName="username"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+          />
+          @if (data.person) {
+            <mat-hint>Cannot be changed</mat-hint>
+          }
+          <mat-error>3 to 50 letters, digits, dots, dashes or underscores.</mat-error>
+        </mat-form-field>
+      </div>
+      <div class="field">
+        <label for="designation">Designation</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input matInput id="designation" formControlName="designation" autocomplete="off" />
+          <mat-error>At most 100 characters.</mat-error>
+        </mat-form-field>
+      </div>
+      <div class="field">
+        <label for="phone">Mobile</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input matInput id="phone" formControlName="phone" autocomplete="off" type="tel" />
+          <mat-error>Enter a valid mobile number.</mat-error>
+        </mat-form-field>
+      </div>
+      <div class="field">
+        <label for="email">Email</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input matInput id="email" formControlName="email" autocomplete="off" type="email" />
+          <mat-error>Enter a valid email address.</mat-error>
+        </mat-form-field>
+      </div>
+    </div>
+
+    @if (data.kind.withAreas) {
+      <div class="field" role="group" aria-labelledby="areas-label">
+        <b id="areas-label">Areas this officer can view *</b>
+        <span class="hint">A ticked area includes everything under it.</span>
+        <app-area-picker [divisions]="data.divisions" [(selected)]="areas" />
+        @if (submitted() && areaMissing) {
+          <span class="form-error" role="alert">Choose at least one area.</span>
+        }
+      </div>
+    }
+
+    @if (!data.person) {
+      <p class="hint">
+        A temporary password is shown after saving. It must be changed at the first sign-in.
+      </p>
+    }
+    @if (error()) {
+      <p class="form-error" role="alert">{{ error() }}</p>
+    }
+  </form>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button matButton="outlined" type="button" mat-dialog-close>Cancel</button>
+  <button matButton="filled" type="submit" form="person" [disabled]="busy()">
+    {{ busy() ? 'Saving...' : 'Save' }}
+  </button>
+</mat-dialog-actions>

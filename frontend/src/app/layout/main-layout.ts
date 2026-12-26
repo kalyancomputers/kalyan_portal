@@ -20,7 +20,9 @@ interface MenuEntry {
 /** Add an entry when its screen is finished. The server decides what each role can really do. */
 const MENU: MenuEntry[] = [
   { label: 'Dashboard', path: '/', roles: ['ADMIN', 'ENGINEER', 'OFFICER'] },
+  { label: 'Engineers & Staff', path: '/engineers', roles: ['ADMIN'] },
   { label: 'Divisions & Talukas', path: '/locations', roles: ['ADMIN'] },
+  { label: 'Government Officers', path: '/officers', roles: ['ADMIN'] },
 ];
 
 /** The side menu and top bar around every screen that needs a login. */

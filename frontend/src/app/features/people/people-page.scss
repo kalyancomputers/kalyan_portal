@@ -1,0 +1,19 @@
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0 1rem;
+
+  button {
+    margin-bottom: 1rem;
+  }
+}
+
+.actions {
+  white-space: nowrap;
+
+  button + button {
+    margin-left: 0.5rem;
+  }
+}

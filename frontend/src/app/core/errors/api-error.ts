@@ -5,7 +5,15 @@ export function errorMessage(error: unknown): string {
   if (!(error instanceof HttpErrorResponse)) {
     return 'Something went wrong on this page. Reload it and try again.';
   }
-  const body = error.error as { message?: unknown; requestId?: unknown } | null;
+  const body = error.error as {
+    message?: unknown;
+    requestId?: unknown;
+    fieldErrors?: Record<string, string>;
+  } | null;
+  const fieldErrors = Object.values(body?.fieldErrors ?? {});
+  if (fieldErrors.length > 0) {
+    return fieldErrors.join(' ');
+  }
   if (typeof body?.message === 'string') {
     return error.status >= 500 && body.requestId
       ? `${body.message} Reference for the log files: ${body.requestId}`

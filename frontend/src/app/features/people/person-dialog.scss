@@ -1,0 +1,18 @@
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0.875rem;
+}
+
+.hint {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.field > b {
+  font-weight: 500;
+  color: var(--mat-sys-on-surface);
+}
+
+label {
+  color: var(--mat-sys-on-surface);
+}
